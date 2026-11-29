@@ -1,35 +1,47 @@
-# 为 MEI 编写美丽的扩展!
+# MEI 扩展开发文档
 
-> 面向**第三方模组作者**：你的模组要让 MEI 显示你的配方、在你的界面上挂 MEI、接 MEI 的工具模式……从这里开始。  
-> 关于设计上的取舍（为什么是组件、为什么传类不传实例）在 `docs/architecture/extensions.md`。
+本目录面向希望适配 **MoreEnoughItems (MEI)** 的第三方模组开发者。通过 MEI 提供的客户端扩展 API，你可以在不强依赖 MEI 的前提下：
 
-## 读的顺序
+- 向 MEI 注册自定义配方类型、配方数据与配方详情页；
+- 在物品栏中补充变体物品、隐藏调试物品、配置分组与自定义筛选排序；
+- 让自定义容器或设置界面挂载 MEI 侧边栏，并接入工具模式拖拽放置、快捷合成（`+`）与配方查询；
+- 为 MEI 内置配方编辑器扩展自定义积木控件。
 
-| 篇 | 讲什么                                          | 什么时候读 |
-|---|----------------------------------------------|---|
-| [01-getting-started.md](01-getting-started.md) | 前置准备：检测MEI组件、写扩展类、生命周期、资源包怎么放、缺接口怎么办         | **先读这篇** |
-| [02-recipes.md](02-recipes.md) | 注册配方：类型、来源、配方对象、`Recipe.Id` 要稳定、往别人的类型里加、查配方 | 要让 MEI 显示你的配方 |
-| [03-recipe-page.md](03-recipe-page.md) | 配方页：JSON 规范、配方页脚本、槽位、动画、说明行、多候选格、动作按钮、托管配方页 | 要画你的配方页 |
-| [04-items.md](04-items.md) | 物品：Item 只读、加变体、藏物品、分组、搜索、物品栏的筛选与排序           | 要改物品栏里显示什么 |
-| [05-screens-and-tools.md](05-screens-and-tools.md) | 界面与工具：让你的界面挂上 MEI、工具模式的放置目标、在 MEI 里开配方页、给 MEI 编辑器加积木 | MEI 的界面互动 |
-| [api.md](api.md) | **接口参考**：每个门面、每个名字的签名与说明                     | 查某个接口 |
+> 当前扩展 API 版本：`API_VERSION = 2`（仅在发生破坏性变更时递增）。
 
-指南讲「怎么做」，每用到一个接口就链到 [api.md](api.md) 的那一条；api.md 每条后面写「见 ……」链回讲它的那一节。
+## 文档导航
 
-## 概览图
+| 文档 | 内容概要 | 适用场景 |
+|---|---|---|
+| [01 · 快速开始](01-getting-started.md) | 软依赖接入、获取 `MeiApi` 组件、编写扩展类、生命周期与注销、资源包组织方式 | **首次接入必读** |
+| [02 · 注册配方](02-recipes.md) | `RecipeCategory`、`RecipeSource`、`Recipe` / `Ingredient`、保持 `Recipe.Id` 稳定、催化剂、跨扩展追加与查询 | 让 MEI 展示你的模组配方 |
+| [03 · 配方页面与布局](03-recipe-page.md) | 配方页 JSON UI 规范、配方页脚本、槽位渲染、动画节拍、自定义条目类型、动作按钮、托管配方页与单行网格 | 编写自定义配方展示界面 |
+| [04 · 物品与物品栏](04-items.md) | 只读物品模型、追加变体与隐藏规则、物品分组、搜索语法、自定义筛选与排序 | 调整物品栏内容与交互 |
+| [05 · 界面集成与交互工具](05-screens-and-tools.md) | 界面挂载（`Screens`）、工具模式放置目标（`Drops`）、配方转移（`Transfers`）、主动操作与焦点（`Actions` / `Focus`）、编辑器积木（`Blocks`） | 让你的 UI 与 MEI 联动 |
+| [API 参考手册](api.md) | 全部对外组件、门面对象、方法签名、参数与返回值的完整速查表 | 开发过程中随时查阅 |
 
+各篇指南与 [API 参考手册](api.md) 相互链接：指南侧重「怎么用」和最佳实践，参考手册侧重完整的签名与约束说明。
+
+## 整体接入流程
+
+```text
+你的客户端系统
+  │
+  ├── CreateComponent(local_player_id, "MoreEnoughItems", "MeiApi")
+  │     └─ 玩家未安装 MEI 时返回 None（软依赖，跳过即可）
+  │
+  └── mei.RegisterExtension(MyExtensionCls)
+        └─ MEI 扩展加载器依次调度：
+           OnInit(ctx) ─► OnRegister(ctx) ─► OnReady(ctx)  ...  [退档 / 重载] ─► OnUnload(ctx)
+                                │
+                                └─ 通过 ctx 访问全部能力：
+                                   ctx.Registry · ctx.Types · ctx.UI · ctx.Utils · ctx.Const · ctx.Log
 ```
-你的客户端系统 ── CreateComponent("MoreEnoughItems", "MeiApi") ──► MEI（没装就给不出，判空，软依赖）
-        │                                                              │
-        └── RegisterExtension(你的扩展类) ──────────────────────────► 装配器：OnInit → OnRegister → OnReady（重进世界前 OnUnload）
-                                                                       │
-                                       每个阶段给你一个 ctx：Registry（注册与查询）· Types（类）· UI（界面）· Utils · Const · Log
-```
 
-- **工程示例**：`docs/samples/mei_sample/`（一个配方类型「研磨」，入口、扩展、配方页 JSON、`.lang` 都有）。
-- **可参考的项目**：蔚蓝科技（SkyblueTech）最早支持了MEI的科技类型模组（[05 §6](05-screens-and-tools.md#example)）。
+## 示例与参考实现
 
-## 对 MEI 自己的维护者
-
-改 `mei_behavior/MEIScripts/api/` 的任何对外签名，都要同步这个目录（先改 [api.md](api.md)，再看哪篇指南讲到它），并想清楚要不要升 `API_VERSION`：
-**仅破坏性变更才考虑提升**
+- **最小示例工程**：[docs/samples/mei_sample/](../samples/mei_sample/README.md)  
+  完整演示了一个「研磨」配方类型的接入，包含客户端入口、扩展类、配方页 JSON UI 与本地化文件，可直接作为骨架拷贝修改。
+- **内置原版扩展**：`mei_behavior/MEIScripts/mei_mod/extensions/vanilla/`  
+  MEI 自带的全部原版配方（工作台、熔炉、酿造台等）均通过对外门面实现，适合参考多类型分包与复杂配方的写法。
+- **第三方接入实例**：蔚蓝科技（SkyblueTech）的机器与工具适配案例见 [05 · 接入实例](05-screens-and-tools.md#example)。

@@ -18,12 +18,13 @@
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
 """
-接 MEI 的地方（唯一的接入点）。MEI 是**软依赖**：玩家没装 MEI 时 CreateComponent 拿不到东西，什么都不做。
+MEI 客户端接入点（软依赖）。
 
-- 什么时候接：UiInitFinished（每次进世界都会来）。MEI 自己排队：它还没就绪就等它就绪，已经就绪就当场装配（extensions.md §4.2）。
-- 每次进世界都注册一遍没关系 —— 注册的是**同一个类**（mei_extension.build 缓存着）就是幂等的；
-  每次造一个新类才会被当成「另一个扩展抢同一个 ID」拒掉。
-- 版本：先问 GetApiVersion()，太旧就不接、留一行日志（MEI 自己也会按 MIN_API_VERSION 拒，那时日志在 MEI 那边）。
+- 玩家未安装 MEI 时，CreateComponent 会返回 None，此处直接跳过。
+- 在 UiInitFinished 中注册扩展；MEI 内部自带排队机制，无需关心双方加载顺序。
+- 每次进入世界重复注册同一个扩展类（由 mei_extension.build 缓存）是幂等的；
+  不要每次动态生成新的类对象，否则会被判定为 ID 冲突。
+- 通过 GetApiVersion() 检查最低 API 版本要求。
 """
 import mod.client.extraClientApi as clientApi
 
@@ -32,7 +33,7 @@ ClientSystem = clientApi.GetClientSystemCls()
 MEI_NAMESPACE = "MoreEnoughItems"
 MEI_COMPONENT = "MeiApi"
 MIN_MEI_API = 2
-""" 本样例用到的写法要求 MEI 的扩展 API v2（RegisterCategory / RegisterSource）"""
+"""本示例需要 MEI 扩展 API v2 及以上版本。"""
 
 
 class SampleClientSystem(ClientSystem):
@@ -44,10 +45,10 @@ class SampleClientSystem(ClientSystem):
     def OnUiInitFinished(self, args):
         mei = clientApi.CreateComponent(clientApi.GetLocalPlayerId(), MEI_NAMESPACE, MEI_COMPONENT)
         if not mei:
-            return  # 没装 MEI：当无事发生
+            return  # 玩家未安装 MEI，静默跳过
         version = mei.GetApiVersion()
         if version < MIN_MEI_API:
-            print "[SampleMei] MEI 的扩展 API 是 v{}，本样例要 v{}，请更新 MEI".format(version, MIN_MEI_API)
+            print "[SampleMei] 当前 MEI API 版本为 v{}，本示例需要 v{}，请更新 MEI".format(version, MIN_MEI_API)
             return
         from SampleMeiScripts.mei_extension import build
         mei.RegisterExtension(build(mei.GetExtensionCls()))

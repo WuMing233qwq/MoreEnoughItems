@@ -18,7 +18,7 @@
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
 """
-样例 addon 的入口（网易 ModSDK 的写法）：客户端注册一个系统，MEI 的接入在那个系统里做。
+示例 Mod 入口：注册客户端系统，MEI 的软依赖接入在 SampleClientSystem 中完成。
 """
 from mod.common.mod import Mod
 

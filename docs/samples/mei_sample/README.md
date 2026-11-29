@@ -1,36 +1,34 @@
-# MEI 扩展样例工程
+# MEI 扩展最小示例工程
 
-最小可用的第三方接入（`extensions.md` §8 的 E4，2026-10-29）：给 MEI 加一个配方类型「研磨」——
-圆石 → 沙砾 → 沙子、骨头 → 骨粉，带配方页、tooltip 预览、收藏、置顶。**MEI 是软依赖**：玩家没装 MEI 时这个 addon 什么都不做。
+本目录提供了一个最小可运行的第三方 MEI 扩展示例，演示如何在不强依赖 MEI 的前提下新增一个「研磨」配方类型（圆石 → 沙砾 → 沙子、骨头 → 骨粉），包含配方详情页、Tooltip 配方预览、收藏与置顶支持。
 
-接口说明在 `docs/extension_api.md`；这里是能直接拷走的骨架。离线回归：`debug/scripts/probe_samples.py`
-（不进游戏：用 MEI 真的装配器把它装上、卸下、再装上，看注册表是不是干干净净 —— 也就是「热重载验证」）。
+完整文档请参阅 [docs/modding/](../../modding/README.md)。
 
-## 目录
+## 目录结构
 
-| 文件 | 拷到你的 addon 哪里 | 做什么 |
+| 文件 | 放置位置 | 说明 |
 |---|---|---|
-| `behavior/SampleMeiScripts/modMain.py` | 行为包的脚本根目录 | 入口：客户端注册一个系统 |
-| `behavior/SampleMeiScripts/client_system.py` | 同上 | **唯一的接入点**：`UiInitFinished` 时 `CreateComponent("MoreEnoughItems", "MeiApi")`，问版本、注册扩展 |
-| `behavior/SampleMeiScripts/mei_extension.py` | 同上 | 扩展本体：类型、来源、配方页脚本、反注册。**不 import MEI 的任何东西**，要用的都从 `ctx` 拿 |
-| `resource/ui/sample_mei.json` | 资源包 `ui/` | 配方页的控件（照配方 JSON 规范第三版：wrapper 与 content 写一样的绝对尺寸、`PREVIEW` 那一行） |
-| `resource/ui/_ui_defs.json` | 资源包 `ui/_ui_defs.json` | 把上面那个 JSON 加进你自己的 `_ui_defs` |
-| `resource/texts/zh_CN.lang` | 资源包 `texts/` | 名字一律本地化键，不写死中文 |
+| `behavior/SampleMeiScripts/modMain.py` | 行为包脚本根目录 | Mod 入口，注册客户端系统 |
+| `behavior/SampleMeiScripts/client_system.py` | 行为包脚本根目录 | 唯一接入点：在 `UiInitFinished` 中获取 `MoreEnoughItems:MeiApi` 组件、检查版本并注册扩展 |
+| `behavior/SampleMeiScripts/mei_extension.py` | 行为包脚本根目录 | 扩展主体：定义配方类型、静态来源、配方页脚本与卸载逻辑（全程通过 `ctx` 访问，不直接 `import` MEI 模块） |
+| `resource/ui/sample_mei.json` | 资源包 `ui/` | 配方页与 Tooltip 预览的 JSON UI 定义 |
+| `resource/ui/_ui_defs.json` | 资源包 `ui/_ui_defs.json` | 将 `ui/sample_mei.json` 合并进你的 UI 定义列表 |
+| `resource/texts/zh_CN.lang` | 资源包 `texts/` | 扩展名称与配方类型名称的本地化词条 |
 
-改成你自己的：把 `sample` / `SampleMei` / `sample_mei` 换成你的命名空间（类型 Id、扩展 ID 都要带命名空间前缀），
-`RECIPES` 换成你的配方表；机器类的配方页照蔚蓝科技的接入（20 台机器）去写。
+## 快速改造为自己的扩展
 
-## 要点（都在代码注释里，这里列一遍）
+1. 将脚本、JSON 与本地化文件中的 `sample` / `SampleMei` / `sample_mei` 替换为你的模组命名空间（扩展 `ID` 与配方类型 `category_id` 均需带命名空间前缀）。
+2. 将 `mei_extension.py` 中的 `RECIPES` 替换为你的实际配方数据。
+3. 根据你的机器槽位布局调整 `sample_mei.json` 与 `GrindingUIScript`。
 
-- **扩展类写在函数里**：基类要等拿到 MEI 的组件才有（`mei.GetExtensionCls()`），没法写在模块顶层。
-- **每次进世界都注册同一个类**：`build()` 缓存着造好的类；MEI 认同一个类是幂等的，换一个新类会被当成「另一个扩展抢同一个 ID」拒掉。
-- **注册过的都要撤**：`OnUnload` 里 `UnRegisterScript` + `UnRegisterCategory`（连同来源）。加了工作站、槽位种类、物品分组的，
-  也各自撤（`RemoveStationsByOwner`、`ctx.UI.Slots.Unregister`、`ctx.Registry.ItemOrganizer.RemoveGroup`）。
-  追加的物品（`ItemManager.AddItems`）、隐藏（`SetHidden`）不用撤：MEI 每次进世界都重建物品表。
-- **不能覆盖别人的类型**：同一个类型 Id 注册第二次会被拒、MEI 记一行警告（原版的 `crafting_table` / `furnace` / `fuel` 也一样）。
-- **版本**：`MIN_API_VERSION` 写你用到的写法要求的版本；新加的接口（比如 `ctx.UI.Slots.Unregister`）老版本 MEI 没有，用 `getattr` 探测。
-- **驱动机器的东西（燃料、能量）不进配方本身**：要画就在配方页脚本里自己取（`extension_api.md` §5.46）。
+## 接入要点
 
-## 许可
+- **动态构建并缓存扩展类**：基类需在运行时通过 `mei.GetExtensionCls()` 获取，因此扩展类写在 `build()` 函数内并缓存。每次进入世界注册同一个类对象是幂等的；若每次重新定义新类会被视为 ID 冲突而拒绝加载。
+- **对称注销**：在 `OnUnload` 中依次调用 `UnRegisterScript` 与 `UnRegisterCategory`（会一并注销该类型下的来源），避免退档重进或热重载后产生重复条目。如果还注册了工作站、自定义槽位类型或物品分组，也需对应注销；通过 `ItemManager.AddItems` / `SetHidden` 修改的物品表会在每次进世界时自动重建，无需手动撤销。
+- **不覆盖已有类型**：同一个 `category_id` 不允许重复注册（包括原版 `crafting_table` / `furnace` / `fuel` 等）。
+- **版本与兼容**：`MIN_API_VERSION` 填写所需最低 API 版本；对于同 API 版本下新增的可选接口，建议使用 `getattr` / `hasattr` 探测后再调用。
+- **燃料与能量不进配方**：每条配方通用的驱动资源（燃料、RF/EU 等）不要放入配方 `inputs` 或 `catalysts`，以免导致 `Recipe.Id` 不稳定，在配方页脚本中动态渲染即可（详见 [02 §4.1](../../modding/02-recipes.md#recipe)）。
 
-和 MEI 一样是 LGPL-3.0（文件头）。只是样例，照着写你自己的不受影响；要原样拷走，记得留着文件头。
+## 许可协议
+
+本示例工程与 MEI 一致，遵循 **LGPL-3.0** 许可协议（见各源文件头部声明）。参考本示例自行编写模组不受影响；若直接拷贝示例文件使用，请保留文件头部的许可声明。

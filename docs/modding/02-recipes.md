@@ -1,33 +1,37 @@
 # 02 · 注册配方
 
-> 上一篇：[01 · 从 0 开始](01-getting-started.md)。接口签名：[api.md](api.md)。
+> 上一篇：[01 · 快速开始](01-getting-started.md) · 接口速查：[API 参考](api.md)
 
-## 1. 注册一个配方类型
+## 1. 核心概念与最小示例
 
-在注册一个配方类型前 你需要了解以下概念   
+向 MEI 注册一种新配方需要配合使用三个核心对象：
 
-|  | 类 | 回答什么                                   |
-|--|---|----------------------------------------|
-| **类型** | `ctx.Types.RecipeCategory` | 标识、名字、图标、用哪个 JSON 控件画、工作站              |
-| **来源** | `ctx.Types.RecipeSource`（或现成的 `StaticRecipeSource`）| 「有哪些配方」：按产物查、按原料查、给全表                  |
-| **配方页脚本** | `ctx.UI.Binding.RecipeUIScript` 的子类 | 把一条配方画进哪个控件（[03 篇](03-recipe-page.md)） |
+| 概念 | 对应类 | 职责 |
+|---|---|---|
+| **配方类型** | `ctx.Types.RecipeCategory` | 定义配方类型的唯一标识、显示名称、图标、界面控件和工作站 |
+| **配方来源** | `ctx.Types.RecipeSource`（或内置的 `StaticRecipeSource`） | 提供配方数据，支持按产物、原料查询以及枚举全部配方 |
+| **配方页脚本** | `ctx.UI.Binding.RecipeUIScript` 子类 | 将单条配方数据绑定到配方页 JSON 控件上（详见 [03 篇](03-recipe-page.md)） |
+
+最小注册与注销示例如下：
 
 ```python
 def OnRegister(self, ctx):
     category = ctx.Types.RecipeCategory(
-        category_id="yourmod:grinder",                 # 全局唯一，带命名空间
-        name_key="yourmod.mei.category.grinder",       # 本地化键，别写死中文
+        category_id="yourmod:grinder",
+        name_key="yourmod.mei.category.grinder",
         icon=("yourmod:grinder", 0),
-        control_def="YourModMei.RECIPES_GRID",          # 你资源包里的配方页控件
+        control_def="YourModMei.RECIPES_GRID",
         stations=ctx.Registry.ItemFactory.GetStacksFromIds(["yourmod:grinder"]),
     )
     source = ctx.Types.StaticRecipeSource(category.Id)
-    source.AddAll(BuildMyRecipes(ctx))                 # 你的配方表 -> [Recipe]
+    source.AddAll(BuildMyRecipes(ctx))  # 返回 list[Recipe]
 
-    ctx.Registry.SourceRegistry.RegisterCategory(category)   # 先注册类型
-    ctx.Registry.SourceRegistry.RegisterSource(source)       # 来源挂在类型下
+    # 必须先注册类型，再挂载来源与配方页脚本
+    ctx.Registry.SourceRegistry.RegisterCategory(category)
+    ctx.Registry.SourceRegistry.RegisterSource(source)
     ctx.Registry.RecipeUIManager.RegisterScript(category.Id, GrinderUIScript)
     self.Registered.append(category.Id)
+
 
 def OnUnload(self, ctx):
     for category_id in self.Registered:
@@ -37,108 +41,140 @@ def OnUnload(self, ctx):
 ```
 
 <a id="category"></a>
-## 2. 配方类型 `RecipeCategory`（[api §4.1](api.md#source-registry)）
+## 2. 配方类型 `RecipeCategory`（[API §4.1](api.md#source-registry)）
 
-`RecipeCategory(category_id, name_key="", icon=None, control_def="", stations=None, sort_index=0, preview_def=自动, page_host=None, tree=True)`
-
-- `category_id`：带命名空间。**不能覆盖已注册的的**：同一个 Id 重复注册返回 False、记警告（包括内置类型）。
-- `icon`：`(物品 id, aux)`，类型页签的显示物品图标；**也可以是一张贴图的路径**（字符串，`"textures/ui/xxx"`，不带扩展名，2026-11-13 起）——
-  页签上画这张图，配方树里这个类型没有工作站可画时工作方块格也画它。贴图不是物品，**不会被当成工作站**，要工作站就自己给 `stations`。
-  探测：`hasattr(ctx.Types.RecipeCategory, "IconTexture")`；旧版 MEI 会把字符串当物品 id，页签是空的。
-- `sort_index`：类型页签的先后。
-- `control_def`：配方页的控件定义（`"命名空间.RECIPES_GRID"`）；tooltip 里的配方预览缺省按它推出 
-- `"命名空间.PREVIEW"`，不要预览写 `preview_def=None`（[03 §1](03-recipe-page.md#json)）。
-- `stations`：工作站，**只可传入 `ItemStack`**；它们画在配方页顶上，玩家**查工作站的用途**时这个类型排在最前、带上它的全部配方。
-- `page_host`：**托管配方页**（2026-11-13 起，探测 `hasattr(ctx.Types, "RecipePageHost")`）—— 配方页的内容区整块交给你画，
-  不用 `control_def`、不登记配方页脚本；适合配方页本来就是你自己的控件和脚本、MEI 不认识里面格子的情况。见 [03 §9](03-recipe-page.md#hosted)。
-- `tree`：**参不参与配方树的计算**（2026-11-16 起，缺省 `True` 参与）。写 `False` 时，配方树展开节点、换配方、算汇总都不用这个类型的配方，
-  配方行上的配方树按钮也不出；配方页、收藏、查来源 / 用途照常。给不是「拿原料做出产物」的类型用 —— 物品说明、附魔说明这类，
-  配方里放的是被说明的那样东西，进了树会被当成凭空做出、拿它做它。托管配方页的类型照托管的规矩（[03 §9](03-recipe-page.md#hosted)），
-  写 `True` 也不改变它。探测：`hasattr(ctx.Types.RecipeCategory, "Tree")`；旧版 MEI 不认这个参数，传了会抛 `TypeError`。
-
-<a id="source"></a>
-## 3. 配方来源（[api §5](api.md#types)）
-
-- **一次给全，让MEI管理配方**：`StaticRecipeSource(category_id)`，`Add(recipe)` / `AddAll(recipes)` / `Remove(recipe_id)` / `Clear()`；按产物、按原料（含催化剂）的索引它自己建。
-- **按需查，交给自己的引擎**（配方表在引擎里、或太大）：继承 `RecipeSource`，实现 `QueryByOutput(item)` / `QueryByInput(item)`（返回 `[Recipe]`）。
-  能给全表的再把 `CAN_ENUMERATE` 置真、实现 `GetAll()`；全表要扫描的，覆写 `IsAllComplete()`，完成之前返回 False ——
-  配方页的页码后面写「扫描中」，凑齐后自动刷新一次。只实现了 `QueryBy*` 的来源，工作站的用途里只出真用到它的那几条。
-- `RegisterSource` 只接受**已注册的**类型：顺序反了返回 False。
-
-<a id="recipe"></a>
-## 4. 配方对象（[api §5](api.md#types)）
-
-`Recipe(recipe_type, inputs, outputs, catalysts=None, data=None, recipe_id=None)`：
-
-- `inputs` / `outputs` / `catalysts` 是 `[Ingredient]`；一格的候选用 `Ingredient(stacks, amount=1, tag_id=None, chance=1.0)`，单个物品 `Ingredient.of(stack, amount)`。
-- `data` 放展示用的数值（耗电、耗时）—— **数据不会参与 `Recipe.Id`计算**。
-- 要网格语义（有序配方）就继承 `Recipe`，覆写 `GetShape()`（给 `(宽, 高)`）与 `_extra_to_canonical()`；并 `register_recipe_class` 登记以便序列化。   
-  ⚠ `_extra_to_canonical()` 写错会毁掉 `Recipe.Id` 的稳定性，照着原版的写。   
-  ⚠ 配方对象的存盘 / 读回（`ToDict` / `FromDict`）MEI 自己没用（收藏、置顶只存 `Recipe.Id`），读回的物品没有物品信息、也不带 userData —— 别拿它存配方。
-- 物品的 userData 不进 `Recipe.Id`、也不进按物品查配方的索引：两条配方只差在原料是哪一本附魔书，Id 一样。
-
-### 4.1 `Recipe.Id` 要稳定
-
-收藏、置顶存的就是 `Recipe.Id`（配方内容的稳定哈希）。其改变后，玩家的收藏与置顶就会彻底失效。所以：
-
-- **tag 原料别展开**：引擎把 tag 展开成物品列表给你的，折回 tag（`Ingredient(..., tag_id="minecraft:planks")`）—— 模组往 tag 里加物品，Id 不变。
-- **驱动机器的东西不进配方**：燃料、能量（RF / EU）、流体动力这类**每条配方都一样、任选其一就能开机**的东西，不放 `inputs`、也不放 `catalysts`。
-  它们不是这条配方的内容，放进去还会让 Id 跟着它们变（装卸一个带燃料的模组，所有配方都变 Id）。界面上要画就在配方页脚本里自己取（MEI 的熔炉：燃料格问熔炉扩展的燃料表）。
-
-<a id="catalysts"></a>
-## 5. 不消耗的东西放 `catalysts`
-
-工具、模具、刻印模版这类**做配方时不扣**的放 `catalysts=[...]`，而不是 `inputs`：
-
-- MEI 把 `inputs` 当成消耗品 —— 收藏栏展开配方时原料乘倍数，塞进去的工具会跟着乘；
-- 催化剂照样查得到用途（`StaticRecipeSource` 把它一并索引进「按原料查」）；界面上从 `recipe.GetCatalysts()` 取来画；
-- 收藏栏展开时 `GetShownCatalysts()` 给的排在行尾、数量固定 1。缺省是全部催化剂；「任选一种」的一大类在子类里覆写成 `[]`。
-
-<a id="stations"></a>
-## 6. 往别人的类型里加东西
+构造签名：
 
 ```python
-def OnReady(self, ctx):                          # 原版的类型在 OnRegister 才注册，跨扩展的放 OnReady
+RecipeCategory(
+    category_id,
+    name_key="",
+    icon=None,
+    control_def="",
+    stations=None,
+    sort_index=0,
+    preview_def=PREVIEW_AUTO,
+    page_host=None,
+    tree=True,
+)
+```
+
+各参数说明：
+
+- **`category_id`**：全局唯一的类型 ID，必须带命名空间前缀（如 `"yourmod:grinder"`）。不允许覆盖已注册的类型（含内置原版类型）；重复注册会返回 `False` 并输出警告。
+- **`name_key`**：显示名称的本地化键（避免硬编码中文）。
+- **`icon`**：配方页签上显示的图标，支持两种形式：
+  - 物品元组 `(item_id, aux_value)`，例如 `("yourmod:grinder", 0)`；
+  - 贴图路径字符串（不含扩展名），例如 `"textures/ui/yourmod/grinder_icon"`。该贴图会显示在类型页签以及配方树中无工作站时的工作方块格上。注意：贴图不会被视为工作站，需要关联工作站请单独填写 `stations`。兼容旧版 MEI 可通过 `hasattr(ctx.Types.RecipeCategory, "IconTexture")` 探测。
+- **`control_def`**：配方页使用的 JSON 控件定义（格式为 `"命名空间.RECIPES_GRID"`）。
+- **`preview_def`**：Tooltip 配方预览控件定义。默认会根据 `control_def` 的命名空间自动推导为 `"命名空间.PREVIEW"`；不需要预览时显式传入 `preview_def=None`（详见 [03 §1](03-recipe-page.md#json)）。
+- **`stations`**：关联的工作站列表，元素必须为 `ItemStack`。工作站会显示在配方页顶部；当玩家查询该工作站的**用途**时，此配方类型会置顶展示并列出其全部配方。
+- **`sort_index`**：类型页签的排序权重，数值越小越靠前。
+- **`page_host`**：托管配方页处理器（可选，探测 `hasattr(ctx.Types, "RecipePageHost")`）。当你希望完全接管配方页内容区的绘制时使用，此时无需设置 `control_def` 或注册 `RecipeUIScript`，详见 [03 §9](03-recipe-page.md#hosted)。
+- **`tree`**：是否参与配方树计算（默认 `True`）。设为 `False` 后，配方树展开、切换配方与材料汇总都会忽略此类型，配方行上也不会显示配方树按钮，但不影响普通配方查询与收藏。适用于「物品说明」「附魔说明」等非生产型配方。兼容旧版 MEI 时请先探测 `hasattr(ctx.Types.RecipeCategory, "Tree")`，旧版传入该参数会抛出 `TypeError`。
+
+<a id="source"></a>
+## 3. 配方来源 `RecipeSource`（[API §5](api.md#types)）
+
+根据数据规模与获取方式，有两种实现路径：
+
+- **静态表模式（推荐）**：直接使用 `ctx.Types.StaticRecipeSource(category_id)`，通过 `Add(recipe)` / `AddAll(recipes)` / `Remove(recipe_id)` / `Clear()` 维护配方列表。按产物、原料与催化剂的查询索引均由 MEI 自动构建。
+- **按需查询模式**：若配方来自外部引擎或数量极大，可继承 `ctx.Types.RecipeSource` 并实现 `QueryByOutput(item)` 与 `QueryByInput(item)`（返回 `list[Recipe]`）。
+  - 如果能提供完整配方列表，将类属性 `CAN_ENUMERATE = True` 并实现 `GetAll()`；
+  - 如果全量数据需要异步/分帧扫描，可覆写 `IsAllComplete()`，在扫描完成前返回 `False`（配方页页码旁会显示「扫描中」，完成后自动刷新）；
+  - 未实现 `GetAll()` 的来源，在查询工作站用途时只会返回实际以该工作站为原料的配方。
+
+> `RegisterSource` 要求对应的 `category_id` 已经注册，否则返回 `False`。
+
+<a id="recipe"></a>
+## 4. 配方对象 `Recipe` 与 `Ingredient`（[API §5](api.md#types)）
+
+```python
+Recipe(recipe_type, inputs, outputs, catalysts=None, data=None, recipe_id=None)
+```
+
+- **`inputs` / `outputs` / `catalysts`**：均为 `list[Ingredient]`。单个槽位的候选项使用 `Ingredient(stacks, amount=1, tag_id=None, chance=1.0)` 构造；单物品快捷写法为 `Ingredient.of(stack, amount)`。
+- **`data`**：附加展示数据（如耗电、耗时等 dict）。**`data` 不参与 `Recipe.Id` 计算**。
+- **有序配方 / 自定义子类**：如需表达网格排布，可继承 `Recipe`，覆写 `GetShape()`（返回 `(width, height)`）与 `_extra_to_canonical()`，并通过 `ctx.Types.register_recipe_class` 注册子类。
+  - **注意**：`_extra_to_canonical()` 直接参与 `Recipe.Id` 哈希计算，请严格保持输出确定且稳定（可参考原版有序配方的写法）。
+  - **注意**：`Recipe.ToDict()` / `FromDict()` 反序列化出的物品不包含 `ItemInfo` 与 `userData`，请勿将其作为业务数据的持久化方案。
+- **关于 `userData`**：物品的 `userData` 不参与 `Recipe.Id` 计算，也不进入按物品查配方的索引（例如两条仅附魔书种类不同的配方会生成相同的 `Recipe.Id`）。
+
+### 4.1 保持 `Recipe.Id` 稳定
+
+玩家的配方收藏和置顶功能持久化存储的是 `Recipe.Id`（基于配方内容生成的稳定哈希）。如果 `Recipe.Id` 发生变化，玩家已保存的收藏与置顶会失效。编写配方时请遵循以下两条原则：
+
+1. **不要将 Tag 原料展开为物品列表**：如果引擎或你的配置将 Tag 展开成了多个物品，请通过 `Ingredient(..., tag_id="minecraft:planks")` 保留 Tag 标识。这样其他模组向该 Tag 追加物品时，配方 ID 依然保持不变。
+2. **不要把机器驱动资源放进配方**：燃料、能量（RF / EU）、通用流体动力这类「每条配方都相同、任选其一即可驱动机器」的资源，不应放入 `inputs` 或 `catalysts`。否则任意增删燃料模组都会导致所有配方 ID 变动。界面上如需展示燃料/能量槽，请在配方页脚本中动态读取（参考 MEI 原版熔炉扩展的燃料格实现）。
+
+<a id="catalysts"></a>
+## 5. 不消耗物品放进 `catalysts`
+
+工具、模具、刻印模板这类参与合成但不被消耗的物品，请放入 `catalysts=[...]` 而不要放入 `inputs`：
+
+- 在收藏栏或配方树计算多倍合成时，`inputs` 的数量会按倍数放大，放入 `catalysts` 的物品则不会被乘倍；
+- `StaticRecipeSource` 会自动为催化剂建立用途索引，玩家查询该工具的用途时依然能找到这些配方；
+- 配方页脚本通过 `recipe.GetCatalysts()` 读取并渲染；
+- 收藏栏展开配方时，会通过 `recipe.GetShownCatalysts()` 获取需要展示在行尾的催化剂（固定显示数量 1）。默认返回全部催化剂；若不需要在展开行中显示，可在子类中覆写为返回 `[]`。
+
+<a id="stations"></a>
+## 6. 向已有配方类型追加工作站或配方
+
+原版配方类型由 `mei:vanilla` 在 `OnRegister` 阶段注册，因此跨扩展修改已有类型应放在 **`OnReady`** 阶段：
+
+```python
+def OnReady(self, ctx):
     category = ctx.Registry.SourceRegistry.GetCategory("crafting_table")
     if category is not None:
-        category.AddStation(my_machine_stack, owner=self.ID)    # 你的机器也能开工作台配方
+        # 让你的自定义工作台也关联到原版工作台配方
+        category.AddStation(my_machine_stack, owner=self.ID)
+
 
 def OnUnload(self, ctx):
     category = ctx.Registry.SourceRegistry.GetCategory("crafting_table")
     if category is not None:
-        category.RemoveStationsByOwner(self.ID)                 # 只撤你自己的
+        category.RemoveStationsByOwner(self.ID)
 ```
 
-- `owner` 填自己的扩展 ID：`RemoveStationsByOwner` 只撤这个 owner 的；空 owner 是类型自带的，撤不动。
-- 要特定 aux 的工作站：`ctx.Registry.ItemFactory.GetItem(ItemId=..., AuxValue=...).stack()`（id 不在物品表里抛 `ValueError`，自己兜一层）。
-- 往别人的类型里加**配方**：对已存在的类型 `RegisterSource` 一个你的来源。
-- `Stations` 是只读的产物，对返回的表 append 不进去；要整体换用 `SetStations(stacks, owner=self.ID)`。
+- `owner` 应传入本扩展的 `self.ID`，卸载时调用 `RemoveStationsByOwner(self.ID)` 只会移除自己追加的工作站，不影响类型原有的工作站（空 `owner` 不可被外部移除）。
+- 获取指定 `AuxValue` 的工作站堆栈可使用 `ctx.Registry.ItemFactory.GetItem(ItemId=..., AuxValue=...).stack()`。若该物品 ID 不在物品表中会抛出 `ValueError`，请注意捕获。
+- 向已有类型追加新配方：直接在 `OnReady` 中对该 `category_id` 调用 `RegisterSource(your_source)` 即可。
+- `category.Stations` 返回只读列表，修改返回列表不会生效；如需整体替换本扩展登记的工作站，请使用 `SetStations(stacks, owner=self.ID)`。
 
 <a id="query"></a>
-## 7. 查配方（[api §4.3](api.md#recipe-manager)）
+## 7. 查询配方（[API §4.3](api.md#recipe-manager)）
 
 ```python
 manager = ctx.Registry.RecipeManager
-by_type = manager.QueryRecipe(item, "output")                      # 怎么做：OrderedDict{类型: [Recipe]}
-uses = manager.QueryRecipe(item, "input", types=["crafting_table"])  # 用在哪（只看工作台）
-recipes, complete = manager.QueryAll("crafting_table")             # 一个类型的全部配方（探测）
-name = manager.GetDisplayText("crafting_table")                    # 类型的显示名
+
+# 查询合成来源（OrderedDict{category_id: [Recipe]}）
+by_type = manager.QueryRecipe(item, "output")
+
+# 查询用途（可限定仅查询指定类型）
+uses = manager.QueryRecipe(item, "input", types=["crafting_table"])
+
+# 获取某个类型的全部配方（建议探测）
+recipes, complete = manager.QueryAll("crafting_table")
+
+# 获取类型的本地化显示名称
+display_name = manager.GetDisplayText("crafting_table")
 ```
 
-- 查**工作站的用途**会带上它服务的类型的全部配方（JEI / EMI 的做法）；`QueryRecipeFull` 多给「全表还在凑」的类型（探测）。
-- 原版的全表第一次要的时候才分帧扫（不在进世界时扫）；扫完之前 `QueryAll` 给「不完整」，`IsCategoryBuilding` 为真。
-- 查询有缓存，但未命中时是同步问引擎 —— 别在每帧、每个绑定回调里查。
+- 查询工作站的用途会自动附带其关联类型的全部配方；如果需要区分「仍在后台扫描全量表」的类型，可使用 `QueryRecipeFull`（建议探测）。
+- 原版引擎配方的全量表采用按需懒加载：首次请求时才开始分帧扫描，扫描完成前 `QueryAll` 的 `complete` 为 `False`，且 `IsCategoryBuilding(category_id)` 返回 `True`。
+- 查询结果有内部缓存，但缓存未命中时会同步向引擎发起查询，请勿在每帧或 UI 绑定回调中频繁调用。
 
 <a id="transfer"></a>
-## 8. 快捷合成（配方转移）
+## 8. 快捷合成（配方转移 `+` 按钮）
 
-配方行右边的 + 按钮。**你的机器要支持它，用 `ctx.UI.Transfers` 的转移处理器**（[05 §3](05-screens-and-tools.md#transfers)）：
-你的界面开着时，MEI 算好清单（每一格要什么、背包里凑得出多少、挑哪一样）交给你，你说能不能做（+ 亮不亮、悬停写什么），
-玩家点了你发自己的请求、由你自己的服务端照你的规矩搬 —— 只有你知道玩家开着哪台机器、哪几格是输入、搬完要不要同步。
-配方行缺省就有 +（2026-11-15 起；转移不了、当前界面不收、材料不够的都灰着，悬停写原因），你的类型确实用不上的在行上写 `"$plus_button_ignored": true` 关掉（[03 §8](03-recipe-page.md#buttons)）。
+MEI 内置的快捷合成仅负责原版工作台与玩家背包 2×2 合成格（受限于客户端只能操作玩家自身界面的格子）。
 
-MEI 自己的快捷合成只管原版工作台、背包 2×2（玩家侧的格子：`SetPlayerUIItem` 只让写玩家开着的那个界面），
-物品来源、转移策略、清单这些都是 MEI 内部的，不对外（2026-10-30 起；原来的 `ctx.Registry.TransferRegistry`、`ctx.Types.ItemSource` / `SlotTarget` /
-`KIND_*` / `TransferPlan` 等收回了）。设计与安全模型见 `docs/architecture/quick_craft.md`。
+如果你的自定义机器或样板界面希望支持配方行右侧的 `+` 按钮，请使用 **`ctx.UI.Transfers`** 注册界面转移处理器（详见 [05 §3](05-screens-and-tools.md#transfers)）：
 
-下一篇：[03 · 配方页](03-recipe-page.md)。
+- 当你的界面打开时，MEI 会自动计算配方需求与背包材料匹配清单（`TransferRequest`）；
+- 由你的处理器决定 `+` 按钮是否可点击以及悬停提示文案；
+- 玩家点击 `+` 后，由你向自己的服务端发送网络请求并按机器逻辑完成物品搬运。
+
+配方行默认显示 `+` 按钮（当前界面不支持、类型不可转移或材料不足时自动置灰并在悬停时提示原因）。如果你的配方类型确实不需要快捷合成，可在配方行 JSON 中设置 `"$plus_button_ignored": true` 将其隐藏（见 [03 §8](03-recipe-page.md#buttons)）。
+
+下一篇：[03 · 配方页面与布局](03-recipe-page.md)
