@@ -32,6 +32,12 @@ _ALL_CACHE_KEY = "all_items"
 """ GetBrowsableItems(include_hidden=True) 的结果缓存键 """
 
 
+def _default_sort_key(item):  # type: (Item) -> tuple
+    """ 默认物品排序键：原版 minecraft 命名空间排在最前，同组内按 ItemId 升序 """
+    item_id = item.ItemId
+    return (0 if item_id.startswith("minecraft:") else 1, item_id)
+
+
 class __ItemFactory(object):
     def __init__(self):
         self.__ItemComp = None
@@ -266,14 +272,14 @@ class __ItemManager(object):
         return self.items
 
     def GetBrowsableItems(self, include_hidden=False):  # type: (bool) -> list
-        """ 默认候选集: 非隐藏物品，按 ItemId 升序；include_hidden 连藏着的一起（物品栏选了「隐藏物品」筛选时）"""
+        """ 默认候选集: 非隐藏物品，minecraft 命名空间排最前、同组内按 ItemId 升序；include_hidden 连藏着的一起（物品栏选了「隐藏物品」筛选时）"""
         # 不持有这份表: 过滤结果本来就带缓存, 再存一份只多一个要同步作废的地方
         # (被删掉的 BrowsableItemManager.current_items_list 就是那份多余副本)
         if include_hidden:
             items = self.SearchByCondition(lambda item: True, cache_key=_ALL_CACHE_KEY)
         else:
             items = self.SearchByCondition(lambda item: not self.IsHidden(item), cache_key=_BROWSABLE_CACHE_KEY)
-        items.sort(key=lambda item: item.ItemId)
+        items.sort(key=_default_sort_key)
         return items
 
     def GetItemsById(self, item_id):  # type: (str) -> list
