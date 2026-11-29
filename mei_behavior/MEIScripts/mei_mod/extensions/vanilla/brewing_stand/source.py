@@ -24,7 +24,8 @@
 所以不逐个转发：第一次用到时凑全表 —— 每种药水类型、每种瓶子各按原料查一遍（五十次，一次性），之后按产物、原料、催化剂都查自己建的桶。
 - 混合配方：药水那两格各是三种瓶子的同一种药水（整页轮播同相位，普通对普通）；
 - 换容配方：按药水类型一条一条列（水瓶、衰变药水也算），火药 / 龙息查用途就是这四十几条。
-第三方往酿造台加的配方：原料是药水类型或这三种瓶子的收得进来（两头都不是药水的照字面收）；原料是别的物品的查不到（没有能列全的接口）
+第三方往酿造台加的配方：原料是药水类型或这三种瓶子的收得进来（两头都不是药水的照字面收）；原料是别的物品的查不到（没有能列全的接口）。
+别处交来的引擎格式配方（另一个来源登记在这个类型下、拿这里的 ParseRecipe 转）照同一套规矩转
 """
 import time
 
@@ -70,6 +71,22 @@ class BrewingSource(EngineRecipeSource):
 
     def IsAllComplete(self):
         return True
+
+    def ParseRecipe(self, raw_list):  # type: (list) -> list
+        """
+        引擎格式的酿造配方（{input, reagent, output}，和引擎按原料查给的一样）→ 配方，照凑全表时的规矩转：
+        别处交来的酿造配方（ParseRecipe 是各类型共用的「引擎格式 → 配方」入口）用它；不是这个形状的、认不出的不收，只少那一条
+        """
+        recipes = []
+        for raw in raw_list or ():
+            if not isinstance(raw, dict) or "reagent" not in raw:
+                continue
+            triple = (native_str(raw.get("input")), native_str(raw.get("reagent")), native_str(raw.get("output")))
+            try:
+                recipes.extend(self.__Make(*triple))
+            except Exception as e:  # noqa  物品表里没有的东西造物会抛（ItemFactory.CreateItem）
+                logger.warn("[MEI/brewing] 这条酿造配方收不进来 {}: {}".format(triple, error_text(e)))
+        return recipes
 
     # 凑全表
 # ======================================================================================================================
