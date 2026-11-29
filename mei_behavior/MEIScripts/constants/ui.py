@@ -197,6 +197,8 @@ class FloatConst(object):
     ScreenKey = "MeiScreen"  # RegisterUI / PushScreen 的 uiKey，命名空间是 NameConst.NameSpace
     ScreenClose = "button.mei.screen.close"  # ESC、背包键在画布上 global 映射到它：关掉这个界面
     BackDropClickBinding = "#mei.backdrop.click"  # backdrop的button mapping绑定id
+    BackdropFaces = ("/default", "/hover", "/pressed")  # 黑底按钮三个状态的背景图（工具模式下透明化视觉、按钮本身保持可见防穿透）
+    BackdropAlpha = 0.5  # 与 mei_main.json float_backdrop 三态的 alpha 一致
 
 class ModeConst(object):
     """

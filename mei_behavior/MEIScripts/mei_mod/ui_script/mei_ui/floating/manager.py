@@ -21,7 +21,7 @@ import mod.client.extraClientApi as clientApi
 from mod_log import logger
 
 from MEIScripts.constants.codes import NameConst
-from MEIScripts.constants.ui import FloatConst, ItemsBrowserPath, UiPathConst
+from MEIScripts.constants.ui import FloatConst, ItemsBrowserPath, ModeConst, UiPathConst
 from MEIScripts.mei_mod.state.settings import (
     GetFloatThreshold, IsBookmarksVisible, IsFloatModeForced, IsFloatQuickCollapse,
 )
@@ -32,6 +32,7 @@ from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import (
     initial_mode, mei_click, suppresses_avoidance,
 )
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.window import MEI, QUERY, FloatWindow
+from MEIScripts.mei_mod.ui_script.mei_ui.modes.manager import ModeManager
 from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.manager import is_touch
 from MEIScripts.utils.binder import ScreenBinder
 from MEIScripts.utils.events import EventListener
@@ -71,14 +72,15 @@ class FloatController(object):
     一个界面一份：收着（悬浮窗）/ 展开 / 从悬浮窗点开（带黑底）三种样子，悬浮窗与查找状态都归它。
     开界面时按设置定样子（每次都重新定，引擎结论 §22）；之后布局变了按自动收起阈值收放（docs/architecture/floating.md）
     """
-    def __init__(self, main, kind):
+    def __init__(self, main, kind, forced=False):
         self.MainNode = main
         self.ScreenNode = None
         self.Bindings = None  # type: ScreenBinder or None
         self.ContextInited = False  # type: bool
         self.Kind = kind  # type: str  # state.KIND_*：支持的界面 / HUD / 强制兼容
+        self.ForcedByMount = bool(forced)  # type: bool  # 挂载规则指定悬浮窗（如扩展声明 MountMode="float"）
         self.Mode = MODE_EXPANDED  # type: str
-        self.Forced = False  # type: bool  # 设置「启用悬浮窗模式」：开界面时读
+        self.Forced = False  # type: bool  # 设置「启用悬浮窗模式」或挂载规则要求悬浮窗：开界面时读
         self.Threshold = 0  # type: int  # 设置「自动收起阈值」：开界面时读
         self.QuickCollapse = False  # type: bool  # 设置「启用快速收起悬浮窗」：开界面时读，开着才点黑底收起
         self.Sidebar = True  # type: bool  # 设置「显示左侧栏」：开界面时读
@@ -87,17 +89,21 @@ class FloatController(object):
         self.Window = FloatWindow(main, self.OnClick)
         self.Find = FindMode(main, self.OnFindChanged)
         self.Backdrop = None  # type: any  # 黑底的按钮控件：留着它，回调存在它身上
+        self.BackdropModeRev = -1  # type: int  # 上次同步黑底视觉时的 ModeManager.Revision
+        self.BackdropFaceHidden = None  # type: bool or None  # 上次写入的黑底背景隐藏态（工具模式下隐藏视觉但保留防穿透）
         self.Events = None  # type: EventListener or None  # 屏幕尺寸变了要重摆悬浮窗
         self.SideLayers = (None, None)  # type: tuple  # 两栏平时 / 悬浮窗管事时的层级，开界面时从根控件的记号读（side_layers）
         self.__Clicks = []  # type: list  # 按钮回调里记下的点击：MEI / QUERY / BACKDROP，下一帧处理
 
     def OnCreate(self):
         """ 开界面：读设置、挂回调，按设置定样子并两个方向都写（MEI 根控件跨开关存活，上次的样子还在）"""
-        self.Forced = IsFloatModeForced()
+        self.Forced = self.ForcedByMount or IsFloatModeForced()
         self.Threshold = GetFloatThreshold()
         self.QuickCollapse = IsFloatQuickCollapse()
         self.Sidebar = IsBookmarksVisible()
         self.Touch = is_touch()
+        self.BackdropModeRev = -1
+        self.BackdropFaceHidden = None
         self.__Clicks = []
         if not self.ContextInited:
             self.ScreenNode = self.MainNode.ScreenNode
@@ -158,6 +164,7 @@ class FloatController(object):
                 self.Handle(click)
             self.Find.Update()
             self.Auto()
+            self.SyncBackdropVisual()
             self.Window.Update()
         except Exception as e:  # noqa
             logger.error("[MEI/float] 每帧处理失败: {}".format(error_text(e)))
@@ -267,6 +274,7 @@ class FloatController(object):
             control.SetVisible(on)
             if side and on and layer is not None:
                 self.EnsureLayer(control, layer)
+        self.SyncBackdropVisual(force=True)
         self.Window.Show(self.Mode != MODE_EXPANDED)
         self.Window.SetActive(MEI, self.Mode == MODE_OVERLAY)
         sides = getattr(main, "ShowSides", None)
@@ -278,6 +286,28 @@ class FloatController(object):
         if menu is not None:
             menu.Close()
         self.Find.Exit()
+
+    def SyncBackdropVisual(self, force=False):  # type: (bool) -> None
+        """
+        悬浮窗展开状态下切到工具模式时隐藏黑底视觉图，但黑底按钮本身保持可见（不可穿透点击）；
+        切回其他模式或重开界面时显式恢复默认透明度
+        """
+        revision = ModeManager.Revision
+        if not force and revision == self.BackdropModeRev:
+            return
+        self.BackdropModeRev = revision
+        hidden = self.Mode == MODE_OVERLAY and ModeManager.Current() == ModeConst.Tool
+        if not force and hidden == self.BackdropFaceHidden:
+            return
+        self.BackdropFaceHidden = hidden
+        alpha = 0.0 if hidden else FloatConst.BackdropAlpha
+        for sub in FloatConst.BackdropFaces:
+            face = self.MainNode.GetUIControl(UiPathConst.Backdrop + sub)
+            if face is not None:
+                try:
+                    face.SetAlpha(alpha)
+                except Exception:  # noqa
+                    pass
 
     def EnsureLayer(self, control, layer):  # type: (any, int) -> bool
         """
