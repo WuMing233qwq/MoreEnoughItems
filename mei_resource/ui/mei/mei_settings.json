@@ -530,11 +530,13 @@
                 }
             },
             {
-                "float_hud@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.float_hud",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.float_hud",
-                    "$option_binding_name": "#mei.settings.float_hud.state"
+                "float_hud@mei_settings.slider_row": {
+                    "$option_label": "#mei.settings.float_hud.label",
+                    "$slider_name": "#mei.settings.float_hud.slider",
+                    "$slider_value_binding_name": "#mei.settings.float_hud.value",
+                    "$slider_steps_binding_name": "#mei.settings.float_hud.steps",
+                    "$slider_tts_text_value": "#mei.settings.float_hud.label",
+                    "$label_bindings": [ { "binding_name": "#mei.settings.float_hud.label" } ]
                 }
             },
             {
@@ -544,11 +546,13 @@
                 }
             },
             {
-                "float_compat@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.float_compat",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.float_compat",
-                    "$option_binding_name": "#mei.settings.float_compat.state"
+                "float_compat@mei_settings.slider_row": {
+                    "$option_label": "#mei.settings.float_compat.label",
+                    "$slider_name": "#mei.settings.float_compat.slider",
+                    "$slider_value_binding_name": "#mei.settings.float_compat.value",
+                    "$slider_steps_binding_name": "#mei.settings.float_compat.steps",
+                    "$slider_tts_text_value": "#mei.settings.float_compat.label",
+                    "$label_bindings": [ { "binding_name": "#mei.settings.float_compat.label" } ]
                 }
             },
             {

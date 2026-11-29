@@ -35,7 +35,10 @@ KIND_HUD = "hud"
 """ 游戏界面：设置「在游戏界面展示悬浮窗」开着时注入 """
 
 KIND_COMPAT = "compat"
-""" 未支持 MEI 的界面：设置「启用悬浮窗强制兼容」开着时注入（兼容性不做保证）"""
+""" 未支持 MEI 的界面：以悬浮窗形态注入（兼容性不做保证）"""
+
+KIND_HEADLESS = "headless"
+""" 静默挂载（注入的 HUD 或未支持界面）：不建常驻交互 UI，仅保留焦点探针与快捷键查询，查配方跳转 MEI 空界面 """
 
 KIND_SCREEN = "screen"
 """ MEI 自己的界面（PushScreen 开的）：在 HUD 上点悬浮窗的 MEI 时用它，不在 HUD 里展开"""
@@ -148,6 +151,34 @@ def default_fraction(anchor, room, top_gap):  # type: (tuple, tuple, int) -> tup
     """ 没拖过时的比例：横向照 anchor，竖向换成离顶边 top_gap 像素（默认屏幕上方正中）"""
     y = min(1.0, top_gap / float(room[1])) if room[1] > 0 else 0.0
     return _clamp01(anchor[0]), y
+
+
+def resolve_injected_mount(screen_def, is_registered, hud_mode, compat_mode, hud_screen,
+                           skip_namespaces, reserved_namespaces, settings_def):
+    # type: (str, bool, str, str, str, tuple, tuple, str) -> tuple
+    """
+    未走原生代理的界面（HUD / 未支持界面）要不要注入、以何种形态注入：
+    返回 (kind, mount_mode, recipe_target)，不注入时返回 (None, "none", "inline")。
+    is_registered 为 True（含扩展显式声明 MountMode="none" 的黑名单界面）一律不由注入层处理
+    """
+    if not screen_def or is_registered or screen_def == settings_def:
+        return None, "none", "inline"
+    namespace = screen_def.split(".", 1)[0]
+    if namespace in reserved_namespaces:
+        return None, "none", "inline"
+    if screen_def == hud_screen:
+        if hud_mode == "float":
+            return KIND_HUD, "float", "screen"
+        if hud_mode == "headless":
+            return KIND_HEADLESS, "headless", "screen"
+        return None, "none", "inline"
+    if namespace in skip_namespaces:
+        return None, "none", "inline"
+    if compat_mode == "float":
+        return KIND_COMPAT, "float", "inline"
+    if compat_mode == "headless":
+        return KIND_HEADLESS, "headless", "screen"
+    return None, "none", "inline"
 
 
 def _clamp01(value):  # type: (float) -> float

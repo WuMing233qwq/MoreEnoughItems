@@ -20,7 +20,7 @@
 
 import mod.client.extraClientApi as clientApi
 
-from MEIScripts.constants.ui import FocusConst, RecipeDetailsPath, UiPathConst
+from MEIScripts.constants.ui import FloatConst, FocusConst, RecipeDetailsPath, UiPathConst
 from MEIScripts.constants.codes import NameConst, QueryConst
 from MEIScripts.mei_mod.ui_script.mei_ui.items_browser.node import ItemsBrowserNode
 from MEIScripts.mei_mod.ui_script.mei_ui.items_sidebar.node import ItemsSidebarNode
@@ -31,12 +31,15 @@ from MEIScripts.mei_mod.ui_script.mei_ui import context
 from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys import hover
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.manager import FloatController
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.screen import open_screen
-from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import KIND_COMPAT, KIND_EDITOR, KIND_HUD, KIND_SCREEN, KIND_SUPPORTED
+from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import (
+	KIND_COMPAT, KIND_EDITOR, KIND_HEADLESS, KIND_HUD, KIND_SCREEN, KIND_SUPPORTED,
+)
 from MEIScripts.mei_mod.ui_script.mei_ui.modes.manager import ModeManager
 from MEIScripts.mei_mod.ui_script.mei_ui.modes.tool import ToolHost
 from MEIScripts.mei_mod.ui_script.mei_ui.filters.menu import FilterMenu
 from MEIScripts.mei_mod.ui_script.mei_ui.core.params import (
-	MAIN_CONTENT_CONTROL, adaptive_conditions, allow_change_visible, under, visible_control_path,
+	MAIN_CONTENT_CONTROL, MOUNT_FLOAT, MOUNT_FULL, MOUNT_HEADLESS, MOUNT_NONE, TARGET_INLINE, TARGET_SCREEN,
+	adaptive_conditions, allow_change_visible, mount_mode, recipe_target, under, visible_control_path,
 )
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details.modules.feedback import NotifyNoRecipes
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details.node import RecipeDetailsNode
@@ -81,6 +84,8 @@ class UIMainNode(UIScriptMain):
 		self.VisiblePath = ""  # type: str  # 配方页开着时藏起来的那一块：代理参数 VisibleControlPath，不写就是主内容（core/params.py）
 
 		self.Params = {}  # type: dict
+		self.MountMode = MOUNT_FULL  # type: str  # full / float / headless / none（由 params 与 kind 共同决定）
+		self.RecipeTarget = TARGET_INLINE  # type: str  # inline / screen（查配方是在当前页展开还是跳 MEI 空界面）
 		self.CreateBackGround = False  # type: bool
 		self.RootPath = ""  # type: str
 		self.MainPath = ""  # type: str
@@ -91,7 +96,8 @@ class UIMainNode(UIScriptMain):
 		# params
 		# ===================================================
 		self.GetParams(params)
-
+		if self.MountMode == MOUNT_FLOAT:
+			self.RootDef = UiPathConst.FloatRootDef
 
 		self.ItemsBrowserIns = ItemsBrowserNode()
 		self.ItemsSidebarIns = ItemsSidebarNode()
@@ -100,6 +106,13 @@ class UIMainNode(UIScriptMain):
 	def GetParams(self, params=None):
 		""" 界面参数：支持的界面查登记表（ProxyManager.GetCustomUIParams，ctx.UI.Screens.Register 登记的），注入的界面由注入方给 """
 		self.Params = params if params is not None else ProxyManager.GetCustomUIParams(self.ScreenNode.GetScreenName())
+		kind = getattr(self, "Kind", KIND_SUPPORTED)
+		default_mount = MOUNT_HEADLESS if kind == KIND_HEADLESS else (
+			MOUNT_FLOAT if kind in (KIND_HUD, KIND_COMPAT) else MOUNT_FULL
+		)
+		self.MountMode = mount_mode(self.Params, default=default_mount)
+		default_target = TARGET_SCREEN if (kind == KIND_HUD or self.MountMode == MOUNT_HEADLESS) else TARGET_INLINE
+		self.RecipeTarget = recipe_target(self.Params, mode=self.MountMode, default=default_target)
 		self.CreateBackGround = self.Params.get("CreateBackground", False)
 		self.RootPath = self.Params.get("RootPath", UiPathConst.ScreenRoot)
 
@@ -111,8 +124,24 @@ class UIMainNode(UIScriptMain):
 		self.InitAdaptiveControlsFromPaths(self.ContentPaths, use_root_path=True, clear=True,
 		                                   conditions=adaptive_conditions(self.Params))
 
+	def IsHeadless(self):  # type: () -> bool
+		""" 静默挂载：不建常驻交互 UI，仅保留焦点探针与快捷键查询 """
+		return self.MountMode == MOUNT_HEADLESS
+
+	def IsMountDisabled(self):  # type: () -> bool
+		""" 黑名单界面：扩展显式声明 MountMode="none"，不建任何控件、不接管焦点与快捷键 """
+		return self.MountMode == MOUNT_NONE
+
 	def OnCreate(self):
+		if self.IsMountDisabled():
+			self.ShowRoot(False)
+			return
 		context.SetMainNode(self)
+		if self.IsHeadless():
+			# 静默挂载不创建 MEI 覆盖层；若此前在同界面建过（例如刚从悬浮窗切到仅快速查询），显式藏掉
+			self.ShowRoot(False)
+			self.ShowMainContent(True)
+			return
 		root_control = self.GetRootControl()
 		if not root_control:
 			raise RuntimeError("cannot to find root control.")
@@ -129,7 +158,8 @@ class UIMainNode(UIScriptMain):
 
 		# 物品栏、收藏栏的显隐归悬浮窗控制器（FloatController.Apply，两个方向都写）；注入的界面以悬浮窗起步，第一次展开才建
 		if self.Kind in (KIND_SUPPORTED, KIND_SCREEN):
-			self.EnsureScripts()
+			if self.MountMode != MOUNT_FLOAT:
+				self.EnsureScripts()
 			PrefsManager.BumpOpenCount()
 		elif self.Kind == KIND_EDITOR:
 			self.EnsureScripts()
@@ -141,10 +171,10 @@ class UIMainNode(UIScriptMain):
 		self.Menu = TouchMenu(self, self.Tooltip)
 		self.Menu.OnCreate()
 		flush()  # tooltip、菜单复位时写的显隐都没当场刷新（show_later）：这里一次刷新
-		# 悬浮窗与查找状态（docs/architecture/floating.md）：按设置定这次是展开还是收成悬浮窗
+		# 悬浮窗与查找状态（docs/architecture/floating.md）：按设置或挂载规则定这次是展开还是收成悬浮窗
 		# 编辑器不要悬浮窗、黑底：物品栏的显隐归编辑器（ShowEditorBrowser）
 		if self.Kind != KIND_EDITOR:
-			self.Float = FloatController(self, self.Kind)
+			self.Float = FloatController(self, self.Kind, forced=(self.MountMode == MOUNT_FLOAT))
 			self.Float.OnCreate()
 		# 三种模式（docs/architecture/modes.md）：工具模式拿起的物品、捕获层一个界面一份；每次开界面问一次服务端有没有作弊的权限
 		self.Tool = ToolHost(self)
@@ -158,12 +188,12 @@ class UIMainNode(UIScriptMain):
 		"""
 		物品栏、收藏栏（「显示左侧栏」开着才建）的控件与脚本建起来，建过的不再建。
 		两栏一律建在覆盖层下面（名字取路径最后一段），定义按设置「两侧UI缩放」的那一档选（common/scale.py）：
-		支持的界面用平时那一档层级的，注入的界面、MEI 自己的界面用悬浮窗那一档的（这几种界面两栏一露面就是悬浮窗管事，不用再 SetLayer）。
+		支持的界面用平时那一档层级的，注入的界面、MEI 自己的界面或声明悬浮窗挂载的用悬浮窗那一档的（不用再 SetLayer）。
 		已经建着、却是另一档建的（改了设置）就先拆脚本、拆控件，再按现在的那一档重建 —— 建好的控件改不了尺寸（变量在建控件时求值）。
 		所以改了设置，下次打开容器（HUD 上是下次展开）才生效
 		"""
 		scale = side_scale.current()
-		floating = self.Kind != KIND_SUPPORTED
+		floating = self.Kind != KIND_SUPPORTED or getattr(self, "MountMode", MOUNT_FULL) == MOUNT_FLOAT
 		self.__EnsureSide(self.ItemsBrowserIns, UiPathConst.RightWrapper, scale, floating)
 		if IsBookmarksVisible() and self.Kind != KIND_EDITOR:
 			self.__EnsureSide(self.ItemsSidebarIns, UiPathConst.LeftWrapper, scale, floating)
@@ -208,9 +238,11 @@ class UIMainNode(UIScriptMain):
 	def FocusRoots(self):  # type: () -> list
 		"""
 		焦点探针递归找的起点：支持的界面、MEI 自己的界面、HUD 用原版根面板 RootPath（MEI 的覆盖层由 FocusExclude 跳过）；
-		强制兼容的界面先试常见的内容面板（FocusConst.CompatRoots），一个都没有就退到界面最根上
+		强制兼容及未支持界面的静默挂载先试常见的内容面板（FocusConst.CompatRoots），一个都没有就退到界面最根上
 		"""
-		if self.Kind != KIND_COMPAT:
+		if self.Kind not in (KIND_COMPAT, KIND_HEADLESS):
+			return UIScriptMain.FocusRoots(self)
+		if self.Kind == KIND_HEADLESS and self.GetScreenDef() == FloatConst.HudScreen:
 			return UIScriptMain.FocusRoots(self)
 		for path in FocusConst.CompatRoots:
 			if self.ScreenNode.GetBaseUIControl(path) is not None:
@@ -219,12 +251,12 @@ class UIMainNode(UIScriptMain):
 
 	def ShowRecipeDetails(self, item, query_by=QueryConst.Output, prefer_type=None, focus_id=None):
 		"""
-		游戏界面（HUD）上不开配方页：先查有没有配方（没有就照常提示），有就开 MEI 自己的界面、在那里开。
-		别的界面照常（UIScriptMain.ShowRecipeDetails）
+		配方目标为 screen（HUD、静默挂载或扩展显式声明 RecipeTarget="screen"）时不在当前界面内嵌配方页：
+		先查有没有配方（没有就照常提示），有就开 MEI 自己的界面、在那里开；其余照常在当前界面内嵌显示
 		"""
-		if self.Kind == KIND_EDITOR:
-			return False  # 编辑器里不开配方页（会盖在编辑器上）
-		if self.Kind != KIND_HUD:
+		if self.Kind == KIND_EDITOR or self.IsMountDisabled():
+			return False
+		if self.RecipeTarget != TARGET_SCREEN:
 			return UIScriptMain.ShowRecipeDetails(self, item, query_by, prefer_type=prefer_type, focus_id=focus_id)
 		if self.RecipeDetailsIns.ResolveQuery(item, query_by) is None:
 			NotifyNoRecipes(item, query_by)
@@ -240,13 +272,17 @@ class UIMainNode(UIScriptMain):
 			self.Float.Suspend()
 		if self.Tool is not None:
 			self.Tool.Release()
-		self.ShowRoot(False)
+		if not self.IsHeadless():
+			self.ShowRoot(False)
 		self.Covered = True
 
 	def Uncover(self):
 		""" 盖着它的界面关了：覆盖层显出来（收着的样子），重新成为当前的主节点 """
 		self.Covered = False
 		context.SetMainNode(self)
+		if self.IsHeadless():
+			self.ShowRoot(False)
+			return
 		self.ShowRoot(True)
 		if self.Float is not None:
 			self.Float.Resume()
@@ -338,6 +374,8 @@ class UIMainNode(UIScriptMain):
 
 	def OnTick(self):
 		""" 界面代理每帧调（每秒 30 次）：tooltip 的悬停核对、构建、摆位置，触屏菜单的打开与执行都挂在这里 —— SDK 的定时器最短 0.05 秒 """
+		if self.IsMountDisabled() or self.IsHeadless():
+			return
 		tooltip = self.Tooltip
 		if tooltip is not None:
 			tooltip.Update()
@@ -363,7 +401,11 @@ class UIMainNode(UIScriptMain):
 		flush()
 
 	def OnDestroy(self):
+		if self.IsMountDisabled():
+			return
 		context.ClearMainNode(self)
+		if self.IsHeadless():
+			return
 		if self.Filters is not None:
 			self.Filters.OnDestroy()
 			self.Filters = None

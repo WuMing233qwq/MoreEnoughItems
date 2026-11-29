@@ -17,10 +17,11 @@
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
 from .builtin import (
-    GetFloatThreshold, GetRowItems, GetSideUiScale, IsAdaptiveEnabled, IsAdvancedTooltipEnabled, IsBookmarksVisible,
-    IsBookmarksWorldSpecific, IsFindButtonEnabled, IsFloatCompat, IsFloatModeForced, IsFloatOnHud, IsFloatQuickCollapse,
-    IsGroupBadgeEnabled, IsGroupStackEnabled, IsHistoryVisible, IsItemGroupsEnabled, IsItemIdShown, IsNamespaceShown,
-    IsScreenBoundsEnabled, IsSearchFullGroupEnabled, IsTouchOppositeSide, IsTreePreviewEnabled, RegisterBuiltinSettings,
+    GetCompatMountMode, GetFloatThreshold, GetHudMountMode, GetRowItems, GetSideUiScale, IsAdaptiveEnabled,
+    IsAdvancedTooltipEnabled, IsBookmarksVisible, IsBookmarksWorldSpecific, IsFindButtonEnabled, IsFloatCompat,
+    IsFloatModeForced, IsFloatOnHud, IsFloatQuickCollapse, IsGroupBadgeEnabled, IsGroupStackEnabled, IsHistoryVisible,
+    IsItemGroupsEnabled, IsItemIdShown, IsNamespaceShown, IsScreenBoundsEnabled, IsSearchFullGroupEnabled,
+    IsTouchOppositeSide, IsTreePreviewEnabled, MOUNT_FLOAT, MOUNT_HEADLESS, MOUNT_OFF, RegisterBuiltinSettings,
 )
 from .kinds import Action, Choice, KeyBind, Setting, Slider, Toggle
 from .manager import SettingsManager
@@ -28,7 +29,9 @@ from .manager import SettingsManager
 __all__ = [
     "Action",
     "Choice",
+    "GetCompatMountMode",
     "GetFloatThreshold",
+    "GetHudMountMode",
     "GetRowItems",
     "GetSideUiScale",
     "IsAdaptiveEnabled",
@@ -51,6 +54,9 @@ __all__ = [
     "IsTouchOppositeSide",
     "IsTreePreviewEnabled",
     "KeyBind",
+    "MOUNT_FLOAT",
+    "MOUNT_HEADLESS",
+    "MOUNT_OFF",
     "RegisterBuiltinSettings",
     "Setting",
     "SettingsManager",

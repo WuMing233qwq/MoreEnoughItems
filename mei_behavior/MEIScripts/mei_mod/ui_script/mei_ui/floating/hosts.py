@@ -21,10 +21,13 @@ import mod.client.extraClientApi as clientApi
 from mod_log import logger
 
 from MEIScripts.constants.codes import NameConst
-from MEIScripts.constants.ui import FloatConst, TreeConst
-from MEIScripts.mei_mod.state.settings import IsFloatCompat, IsFloatOnHud
+from MEIScripts.constants.ui import EditorConst, FloatConst, ManagerConst, TreeConst
+from MEIScripts.mei_mod.state.settings import GetCompatMountMode, GetHudMountMode
 from MEIScripts.mei_mod.ui_script.mei_ui import context
-from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import KIND_COMPAT, KIND_HUD
+from MEIScripts.mei_mod.ui_script.mei_ui.core.params import MOUNT_MODE, RECIPE_TARGET
+from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import (
+    KIND_COMPAT, KIND_HEADLESS, KIND_HUD, resolve_injected_mount,
+)
 from MEIScripts.mei_mod.ui_script.proxy.manager import ProxyManager
 from MEIScripts.mei_mod.ui_script.settings import names as settings_names
 from MEIScripts.utils.text import error_text
@@ -32,22 +35,36 @@ from MEIScripts.utils.text import error_text
 INJECTED_PARAMS = {"ContentPaths": []}
 """ 注入的界面不知道哪块是原版内容：不登记避让目标（一律以悬浮窗起步，展开时铺满）。根面板用主节点缺省的原版根（HUD 也是它）"""
 
+RESERVED_NAMESPACES = (
+    NameConst.MainUiNameSpace,
+    TreeConst.UiNameSpace,
+    EditorConst.UiNameSpace,
+    ManagerConst.UiNameSpace,
+)
+""" MEI 自己压栈开的界面命名空间，一律不注入 """
+
+
+def host_spec(screen_def):  # type: (str) -> tuple
+    """
+    这个界面要不要由注入层挂载：返回 (kind, mount_mode, recipe_target)。
+    已登记代理的界面（含扩展显式声明 MountMode="none" 的黑名单）、MEI 保留界面与设置页不注入；
+    HUD 看「游戏界面挂载方式」、未支持界面看「未支持界面挂载方式」（关闭 / 仅快速查询 / 悬浮窗）
+    """
+    return resolve_injected_mount(
+        screen_def,
+        ProxyManager.IsCustomUIScreen(screen_def),
+        GetHudMountMode(),
+        GetCompatMountMode(),
+        FloatConst.HudScreen,
+        FloatConst.SkipNamespaces,
+        RESERVED_NAMESPACES,
+        settings_names.SCREEN_DEF,
+    )
+
 
 def host_kind(screen_def):  # type: (str) -> str or None
-    """
-    这个界面要不要由这里注入 MEI：支持的界面有自己的代理（不归这里）、MEI 的设置页、MEI 自己的界面（mei_main 命名空间，
-    floating/screen.py）与配方树（MeiRecipeTree 命名空间，recipe_tree/screen.py）不注入；HUD 看「在游戏界面展示悬浮窗」；
-    其余的看「启用悬浮窗强制兼容」，加载 / 进度、提示条、调试、主菜单这几类不注入（FloatConst.SkipNamespaces）。不注入给 None
-    """
-    if not screen_def or ProxyManager.IsCustomUIScreen(screen_def) or screen_def == settings_names.SCREEN_DEF:
-        return None
-    if screen_def.split(".", 1)[0] in (NameConst.MainUiNameSpace, TreeConst.UiNameSpace):
-        return None
-    if screen_def == FloatConst.HudScreen:
-        return KIND_HUD if IsFloatOnHud() else None
-    if screen_def.split(".", 1)[0] in FloatConst.SkipNamespaces:
-        return None
-    return KIND_COMPAT if IsFloatCompat() else None
+    """ 兼容入口：只取注入后的 kind（None 表示不注入）"""
+    return host_spec(screen_def)[0]
 
 
 def pushed_node(screen_def):  # type: (str) -> any
@@ -83,14 +100,14 @@ class __FloatHosts(object):  # noqa
     def OnPush(self, screen_def):
         """ 有界面压上来：已经注入的（它自己除外）都被盖住了；这个界面要注入就当场注入 """
         self.CoverAll(except_def=screen_def)
-        kind = host_kind(screen_def)
-        if kind is None or self.Find(screen_def) is not None or screen_def in self.Failed:
+        kind, mount_mode, recipe_target = host_spec(screen_def)
+        if kind is None or self.Find(screen_def) is not None or (kind != KIND_HEADLESS and screen_def in self.Failed):
             return
         node = pushed_node(screen_def)
         if node is None:
             self.__Fail(screen_def, "栈顶不是它，取不到它的界面节点")
             return
-        self.Inject(node, screen_def, kind)
+        self.Inject(node, screen_def, kind, mount_mode, recipe_target)
 
     def OnPop(self, screen_def):
         """ 有界面要弹出：注入在它上面的那份跟着它一起没 """
@@ -101,12 +118,23 @@ class __FloatHosts(object):  # noqa
                 return
 
     def OnPopAfter(self, screen_def):
-        """ 弹出之后露出来的栈顶是注入过的界面（比如回到 HUD）：显回来；设置关掉了就放掉它 """
+        """ 弹出之后露出来的栈顶是注入过的界面（比如回到 HUD）：显回来；设置关掉了就放掉，换了档位就重建 """
+        kind, mount_mode, recipe_target = host_spec(screen_def)
         main = self.Find(screen_def)
         if main is None:
+            if kind is not None and (kind == KIND_HEADLESS or screen_def not in self.Failed):
+                node = pushed_node(screen_def)
+                if node is not None:
+                    self.Inject(node, screen_def, kind, mount_mode, recipe_target)
             return
-        if host_kind(screen_def) is None:
+        if kind is None:
             self.Remove(screen_def)
+            return
+        if getattr(main, "Kind", None) != kind:
+            node = getattr(main, "ScreenNode", None)
+            self.Remove(screen_def)
+            if node is not None:
+                self.Inject(node, screen_def, kind, mount_mode, recipe_target)
             return
         try:
             main.Uncover()
@@ -150,9 +178,14 @@ class __FloatHosts(object):  # noqa
             except Exception as e:  # noqa
                 logger.warn("[MEI/float] 收起 {} 上的悬浮窗失败: {}".format(screen_def, error_text(e)))
 
-    def Inject(self, node, screen_def, kind):
+    def Inject(self, node, screen_def, kind, mount_mode=None, recipe_target=None):
         from MEIScripts.mei_mod.ui_script.mei_ui.core.node import UIMainNode  # 主节点拉起整个界面栈，用到才 import
-        main = UIMainNode(InjectedProxy(node), kind=kind, params=dict(INJECTED_PARAMS))
+        params = dict(INJECTED_PARAMS)
+        if mount_mode is not None:
+            params[MOUNT_MODE] = mount_mode
+        if recipe_target is not None:
+            params[RECIPE_TARGET] = recipe_target
+        main = UIMainNode(InjectedProxy(node), kind=kind, params=params)
         try:
             main.OnCreate()
         except Exception as e:  # noqa

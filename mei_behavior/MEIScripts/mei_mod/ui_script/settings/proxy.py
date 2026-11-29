@@ -123,7 +123,8 @@ class SettingsProxy(ScreenProxy):
             logger.error("[MEI/settings] 引擎没有滑条绑定类型, {} 只能看不能拖".format(key))
         for name, func, fallback, flag in (
             (names.slider_value(key), value, 0.0, ViewBinder.BF_BindFloat),
-            (names.slider_steps(key), lambda: int(spec.Steps), 1, ViewBinder.BF_BindInt),
+            # 引擎的 #slider_steps 是离散总档位数（位置 0 ~ n-1），spec.Steps 是最大下标，故加 1
+            (names.slider_steps(key), lambda: int(spec.Steps) + 1, 2, ViewBinder.BF_BindInt),
             (names.slider_label(key), label, "", ViewBinder.BF_BindString),
         ):
             self.Bindings.Bind(self._Safe(name, func, fallback), flag, name)

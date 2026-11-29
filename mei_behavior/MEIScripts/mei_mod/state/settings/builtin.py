@@ -16,8 +16,27 @@
 #  License along with this program.
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
-from .kinds import Action, Slider, Toggle
+from .kinds import Action, Choice, Slider, Toggle
 from .manager import SettingsManager
+
+MOUNT_OFF = "off"
+MOUNT_HEADLESS = "headless"
+MOUNT_FLOAT = "float"
+
+MOUNT_OPTIONS = (
+    (MOUNT_OFF, "options.mei.mount.off"),
+    (MOUNT_HEADLESS, "options.mei.mount.headless"),
+    (MOUNT_FLOAT, "options.mei.mount.float"),
+)
+
+
+class _MountChoice(Choice):
+    """ 挂载方式三档（关闭 / 仅快速查询 / 悬浮窗）：兼容旧存档里的布尔开关（True 迁为悬浮窗，False 迁为关闭）"""
+
+    def Coerce(self, value):  # type: (any) -> str
+        if isinstance(value, bool):
+            return MOUNT_FLOAT if value else MOUNT_OFF
+        return Choice.Coerce(self, value)
 
 ROW_ITEMS = "row_items"
 """ 物品栏与侧栏每行最多几格 """
@@ -117,8 +136,8 @@ def RegisterBuiltinSettings():  # type: () -> None
         Toggle(FLOAT_MODE, "options.mei.general.float_mode", default=False),
         Slider(FLOAT_THRESHOLD, "options.mei.general.float_threshold", 0, 11, step=1, default=0),
         Toggle(FLOAT_QUICK_COLLAPSE, "options.mei.general.float_quick_collapse", default=False),
-        Toggle(FLOAT_HUD, "options.mei.general.float_hud", default=False),
-        Toggle(FLOAT_COMPAT, "options.mei.general.float_compat", default=False),
+        _MountChoice(FLOAT_HUD, "options.mei.general.float_hud", MOUNT_OPTIONS, default=MOUNT_OFF),
+        _MountChoice(FLOAT_COMPAT, "options.mei.general.float_compat", MOUNT_OPTIONS, default=MOUNT_OFF),
         Toggle(TREE_PREVIEW, "options.mei.general.tree_preview", default=True),
         Action(RESET_ALL, "options.mei.general.reset_all", SettingsManager.ResetAll),
     ):
@@ -222,14 +241,30 @@ def IsFloatQuickCollapse():  # type: () -> bool
     return SettingsManager.Get(FLOAT_QUICK_COLLAPSE) is True
 
 
+def GetHudMountMode():  # type: () -> str
+    """ HUD 的挂载方式：off（关闭）/ headless（仅快速查询）/ float（悬浮窗）"""
+    value = SettingsManager.Get(FLOAT_HUD)
+    if value is True:
+        return MOUNT_FLOAT
+    return value if value in (MOUNT_OFF, MOUNT_HEADLESS, MOUNT_FLOAT) else MOUNT_OFF
+
+
+def GetCompatMountMode():  # type: () -> str
+    """ 未支持 MEI 界面的挂载方式：off（关闭）/ headless（仅快速查询）/ float（悬浮窗）"""
+    value = SettingsManager.Get(FLOAT_COMPAT)
+    if value is True:
+        return MOUNT_FLOAT
+    return value if value in (MOUNT_OFF, MOUNT_HEADLESS, MOUNT_FLOAT) else MOUNT_OFF
+
+
 def IsFloatOnHud():  # type: () -> bool
-    """ HUD 上显不显示悬浮窗；设置项没登记时按不显示 """
-    return SettingsManager.Get(FLOAT_HUD) is True
+    """ HUD 上是否以悬浮窗形态展示 MEI """
+    return GetHudMountMode() == MOUNT_FLOAT
 
 
 def IsFloatCompat():  # type: () -> bool
-    """ 未支持 MEI 的界面也显示悬浮窗；设置项没登记时按关 """
-    return SettingsManager.Get(FLOAT_COMPAT) is True
+    """ 未支持 MEI 的界面是否以悬浮窗形态强制兼容 """
+    return GetCompatMountMode() == MOUNT_FLOAT
 
 
 def IsTreePreviewEnabled():  # type: () -> bool
