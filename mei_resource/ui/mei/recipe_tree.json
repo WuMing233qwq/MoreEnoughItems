@@ -2580,6 +2580,9 @@
                                         }
                                     },
                                     {
+                                        "hover_scroll@mei_common.hover_scroll_box": {}
+                                    },
+                                    {
                                         "divider": {
                                             "type": "image",
                                             "anchor_from": "top_left",

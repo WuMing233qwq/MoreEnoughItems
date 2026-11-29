@@ -1320,6 +1320,9 @@ class RecipeDetailsScript(object):
         """ 滚轮：光标在右边的竖页签上翻页签（放不下时），在配方页上翻配方（不止一页时）；往上滚翻到上一页 """
         if WheelTaken():
             return  # 按着修饰键、正好有滚轮类的快捷键：这一下归快捷键（hotkeys/binds.py），不翻页
+        menu = getattr(self.MainNode, "Menu", None)
+        if menu is not None and menu.CapturesWheel():
+            return  # 二级菜单过长正文正在滚动：滚轮留给菜单内的 scrolling_panel
         if self.__Covered():
             return  # 配方页被盖住了（从配方行开了配方树）：滚轮是上面那个界面的
         mouse_x, mouse_y = utilities.GetMousePosInt()

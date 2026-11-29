@@ -39,12 +39,14 @@
 import mod.client.extraClientApi as clientApi
 from mod_log import logger
 
-from MEIScripts.constants.ui import TreeConst, TreePath
+from MEIScripts.constants.ui import MenuConst, TreeConst, TreePath
 from MEIScripts.mei_mod.state.settings import IsScreenBoundsEnabled, IsTreePreviewEnabled
 from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, full_size, mark_dirty, show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.menu import layout
-from MEIScripts.mei_mod.ui_script.mei_ui.menu.ruler import TextRuler
-from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.layout import place_beside
+from MEIScripts.mei_mod.ui_script.mei_ui.menu.ruler import TextRuler, match_font
+from MEIScripts.mei_mod.ui_script.mei_ui.menu.scroll import SCROLL_BAR_W, find_scroll_title, scroll_budget, text_height
+from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.layout import contains, place_beside
+from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.manager import mouse_pos
 from MEIScripts.utils import utilities
 from MEIScripts.utils.text import error_text, native_str
 
@@ -179,11 +181,12 @@ def icon_size(control):  # type: (any) -> tuple
     return layout.ICON_SIZE
 
 
-def content_size(model, preview=None):  # type: (TreeMenuModel, tuple) -> tuple
+def content_size(model, preview=None, title_cap=None):  # type: (TreeMenuModel, tuple, int or None) -> tuple
     """
     内容的尺寸（含四周 4 像素）与里面几样的位置：((宽, 高), 标题 (x, y) 或 None, 配方条 (x, y) 或 None, 灰字 (x, y) 或 None, 预览 (x, y) 或 None)。
     preview 是建齐了的配方预览的尺寸（PREVIEW 自己四周各有 4 的边、自己带标题）：给了就排它、不排配方条，**菜单自己的标题不排**（给 None）——
-    根摆在 (pad − 4, pad − 4)，它的标题正好落在菜单标题的位置 (pad, pad)
+    根摆在 (pad − 4, pad − 4)，它的标题正好落在菜单标题的位置 (pad, pad)。
+    title_cap 给定且标题真实高度超过它时，标题区夹到该高度并多留 SCROLL_BAR_W 给 2px 扁平细滑条。
     """
     pad = layout.PAD
     strip = None
@@ -198,7 +201,12 @@ def content_size(model, preview=None):  # type: (TreeMenuModel, tuple) -> tuple
         font = layout.font_for(model.Title)  # 一个 label 里有一行有中文，整段都用 unicode 画（引擎结论 §59）
         width = max([layout.real_width(line, font) for line in lines] + [0])
         title = (pad, pad)
-        y = pad + len(lines) * LINE_H
+        raw_h = text_height(model.Title, font=font) or len(lines) * layout.line_height(font)
+        if title_cap is not None and raw_h > title_cap:
+            width += SCROLL_BAR_W
+            y = pad + int(title_cap)
+        else:
+            y = pad + raw_h
         if model.Strip:
             y += 2
             strip = (pad, y)
@@ -211,7 +219,7 @@ def content_size(model, preview=None):  # type: (TreeMenuModel, tuple) -> tuple
         info_lines = native_str(model.Info).split("\n")
         info_font = layout.font_for(model.Info)
         width = max([width] + [layout.real_width(line, info_font) for line in info_lines])
-        y += len(info_lines) * LINE_H
+        y += len(info_lines) * layout.line_height(info_font)
     return (width + 2 * pad, y + pad), title, strip, info, shown
 
 
@@ -246,6 +254,7 @@ class TreeMenu(object):
         self.CloseSlot = get(TreePath.MenuCloseSlot)
         self.Content = get(TreePath.MenuContent)
         self.Title = get(TreePath.MenuTitle)
+        self.HoverScroll = get(TreePath.MenuHoverScroll)
         self.Strip = get(TreePath.MenuStrip)
         self.Arrow = get(TreePath.MenuArrow)
         self.Info = get(TreePath.MenuInfo)
@@ -271,6 +280,7 @@ class TreeMenu(object):
         self.IconActions = {}
         self.Open = False
         self.Displayed = False  # type: bool  # 正亮着（排好了、不透明）：要换内容时先不动它，量好了字当场换
+        self.ScrollActive = False  # type: bool  # 过长节点 HoverText 正在用 2px 扁平细滑条滚动容器承载
         # 配方预览（preview.py）：建齐之前菜单先不排（Pending 记着要排的那一份），每帧 Tick 开始建、问它好了没有
         self.Preview = TreePreview(screen, TreePath.MenuPreview, self.OnPreviewSlot)
         self.Pending = None  # type: tuple or None  # (model, anchor, 在等什么 STAGE_*)
@@ -343,12 +353,27 @@ class TreeMenu(object):
     def Hide(self):
         self.Open = False
         self.Displayed = False
+        self.ScrollActive = False
         self.Pending = None
         self.__DropPreview()
         self.ButtonActions = [None] * len(self.Buttons)
         self.IconActions = {}
+        self.__Show(self.HoverScroll, False)
         self.__Show(self.Host, False)
         flush()
+
+    def CapturesWheel(self):  # type: () -> bool
+        """ 节点菜单开着且正文正在滚动、光标落在菜单框内时吃掉滚轮，防止穿透滚动画布 """
+        if not self.Open or not self.Displayed or not self.ScrollActive or self.Frame is None:
+            return False
+        pos = mouse_pos()
+        if pos is None:
+            return False
+        try:
+            rect = utilities.GetControlRectSize(self.Frame)
+        except Exception:  # noqa
+            return False
+        return contains(rect, pos)
 
     def Destroy(self):
         """ 关配方树：预览的脚本、绑定、控件一起拆 """
@@ -491,18 +516,36 @@ class TreeMenu(object):
         rows, specs = self.__Rows(model.Rows)
         # 段名那一列按最长的段名给宽（缺省两个字宽）：段名改长了也不压到按钮
         label_w = max([layout.LABEL_W] + [layout.real_width(row.Section) for row in model.Rows])
-        box = layout.box_layout(size, rows, labels=True, kind_width=layout.real_width(model.Kind),
+        kind_w = layout.real_width(model.Kind)
+        box = layout.box_layout(size, rows, labels=True, kind_width=kind_w,
                                 close_size=layout.CLOSE_SIZE, close_offset=layout.CLOSE_OFFSET, label_w=label_w)
+        scroll_h = 0
+        if preview is None and title_pos is not None and model.Title and self.HoverScroll is not None:
+            bounds = self.__Bounds()
+            bounds_h = (bounds[3] - bounds[1]) if bounds is not None else 0
+            raw_title_h = text_height(model.Title, font=layout.font_for(model.Title))
+            if bounds_h > 0 and raw_title_h > 0:
+                overhead = box["size"][1] - raw_title_h
+                budget = scroll_budget(bounds_h, overhead)
+                if raw_title_h > budget:
+                    scroll_h = budget
+                    size, title_pos, strip_pos, info_pos, preview_pos = content_size(model, preview, title_cap=scroll_h)
+                    box = layout.box_layout(size, rows, labels=True, kind_width=kind_w,
+                                            close_size=layout.CLOSE_SIZE, close_offset=layout.CLOSE_OFFSET, label_w=label_w)
         self.__Size(self.Frame, box["size"])
         self.Kind.SetPosition(box["kind"])
         self.Kind.asLabel().SetText(native_str(model.Kind))
         self.CloseSlot.SetPosition(box["close"][:2])
         self.Content.SetPosition(box["content"])
-        # 用配方预览时标题由它顶上（它自己带标题），菜单自己的藏起来；两个方向都写（界面状态跨开关存活，引擎结论 §22）
-        if title_pos is not None:
+        # 用配方预览时标题由它顶上（它自己带标题），菜单自己的藏起来；过长正文走扁平细滑条滚动容器；两个方向都写（引擎结论 §22）
+        use_scroll = self.__ApplyHoverScroll(scroll_h, model.Title, box)
+        if title_pos is not None and not use_scroll:
             self.Title.SetPosition(title_pos)
-            self.Title.asLabel().SetText(native_str(model.Title or ""))
-        self.__Show(self.Title, title_pos is not None)
+            label = self.Title.asLabel()
+            if label is not None:
+                label.SetText(native_str(model.Title or ""))
+                match_font(label, model.Title or "")
+        self.__Show(self.Title, title_pos is not None and not use_scroll)
         self.__ShowStrip(model, strip_pos)
         if preview_pos is not None:
             self.Preview.Reveal(preview_pos)
@@ -524,6 +567,28 @@ class TreeMenu(object):
         flush()  # 这一份写完刷新一次（显隐都没当场刷新：一份菜单几十个显隐，原来每写一个整个界面重排一遍）
         self.Open = True
         self.Displayed = True
+
+    def __ApplyHoverScroll(self, view_h, title, box):  # type: (int, any, dict) -> bool
+        """ 节点菜单过长 HoverText 切换为 2px 扁平细滑条滚动容器；未超界时显式隐藏 """
+        if view_h <= 0 or self.HoverScroll is None:
+            self.ScrollActive = False
+            self.__Show(self.HoverScroll, False)
+            return False
+        title_ctrl = find_scroll_title(self.Screen.GetBaseUIControl, TreePath.MenuHoverScroll, MenuConst.ScrollTitleSubs)
+        if title_ctrl is None:
+            self.ScrollActive = False
+            self.__Show(self.HoverScroll, False)
+            return False
+        label = title_ctrl.asLabel()
+        if label is not None:
+            label.SetText(native_str(title or ""))
+            match_font(label, title or "")
+        inner_w = max(1, int(box["size"][0]) - 2 * layout.PAD)
+        self.HoverScroll.SetPosition((layout.PAD, box["content"][1] + layout.PAD))
+        self.__Size(self.HoverScroll, (inner_w, int(view_h)))
+        self.__Show(self.HoverScroll, True)
+        self.ScrollActive = True
+        return True
 
     def __Rows(self, rows):
         """ 交给 box_layout 的 (items, 是不是步进器, 数字至少多宽)，和每个按钮对应的 TreeMenuButton（同样的顺序）"""

@@ -143,9 +143,12 @@ class TextRuler(object):
             busy[1] += 1
             if busy[1] < 2:
                 continue  # 刚写的：引擎还没排过
-            (font, text), width = busy[0], self.__Width(index)
+            (font, text), size = busy[0], self.__Size(index)
+            width, height = size
             if width > 0:
                 layout.remember_width(text, width, font)
+                if u"\n" not in text and height > 0:
+                    layout.remember_height(font, height)
             elif busy[1] < MAX_TICKS:
                 continue
             else:
@@ -188,9 +191,11 @@ class TextRuler(object):
             logger.warn("[MEI/ruler] 写不上量字的 label: {}".format(error_text(e)))
             return False
 
-    def __Width(self, index):  # type: (int) -> int
+    def __Size(self, index):  # type: (int) -> tuple
         try:
-            width = float(self.Labels[index][0].GetSize()[0])
+            raw = self.Labels[index][0].GetSize()
+            width = float(raw[0]) if raw and len(raw) > 0 else 0.0
+            height = float(raw[1]) if raw and len(raw) > 1 else 0.0
         except Exception:  # noqa  还没排好：当没量到
-            return 0
-        return int(math.ceil(width)) if width > 0 else 0
+            return 0, 0
+        return (int(math.ceil(width)) if width > 0 else 0), (int(math.ceil(height)) if height > 0 else 0)

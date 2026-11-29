@@ -140,6 +140,9 @@ class BaseItemsGridScript(object):
         # 按着修饰键、正好有滚轮类的快捷键（Ctrl+滚轮改收藏数量这类，hotkeys/binds.py）：这一下归快捷键，不翻页
         if WheelTaken():
             return
+        menu = getattr(self.MainNode, "Menu", None)
+        if menu is not None and menu.CapturesWheel():
+            return  # 二级菜单过长正文正在滚动：滚轮留给菜单内的 scrolling_panel
         self.OnMouseWheel(args)
 
     def DestroyEvent(self):

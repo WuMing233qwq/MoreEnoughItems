@@ -143,6 +143,9 @@ MEASURED = {}
 MEASURED_LIMIT = 4096
 """ 量过的最多记几条：带数字的字（「需要 1 · 背包 0 …」）一种一条，记满了清空重来 """
 
+MEASURED_H = {}
+""" 引擎量过的单行字体高 {字体: 高}：pager 分页估算时优先用真高，未量过时回退 TEXT_H """
+
 
 def _unicode(text):  # type: (any) -> unicode
     if not isinstance(text, unicode):  # noqa: F821  py2 的 unicode
@@ -162,6 +165,19 @@ def remember_width(text, width, font=None):  # type: (any, int, str) -> None
     if len(MEASURED) >= MEASURED_LIMIT:
         MEASURED.clear()
     MEASURED[(font or font_for(text), _unicode(text))] = int(width)
+
+
+def remember_height(font, height):  # type: (str, int) -> None
+    """ 记下该字体单行文字的真实像素高（TextRuler 调）"""
+    if font and height and int(height) > 0:
+        MEASURED_H[font] = int(height)
+
+
+def line_height(font=None):  # type: (str or None) -> int
+    """ 一种字体的单行高：量过照量的，没量过回退 TEXT_H """
+    if font and font in MEASURED_H:
+        return MEASURED_H[font]
+    return TEXT_H
 
 
 def real_width(text, font=None):  # type: (any, str) -> int
@@ -280,19 +296,10 @@ def head_height(close_size=CLOSE_SIZE, close_offset=CLOSE_OFFSET):  # type: (tup
 
 def box_layout(content_size, rows, labels=True, kind_width=0, close_size=CLOSE_SIZE, close_offset=CLOSE_OFFSET,
                label_w=None):
-    # type: (tuple, list, bool, int, tuple, tuple) -> dict
+    # type: (tuple, list, bool, int, tuple, tuple, int or None) -> dict
     """
     整个菜单（一个框）里每样东西摆在哪。content_size 是内容控件的尺寸（含它四周自带的 4 像素）；rows、labels 同 rows_layout；
     kind_width 是顶栏种类那几个字的宽；close_size / close_offset 是小 x 的尺寸与偏移（JSON 里读回来的）。
-    返回 dict，坐标相对框的左上角（框本身摆到屏幕上归 tooltip 管理器）：
-      size     框的 (宽, 高)
-      kind     种类标签的 (x, y)
-      close    小 x 插槽的 (x, y, 宽, 高)：右上角；小 x 在插槽里再按自己的 offset 偏
-      content  内容控件的 (x, y)：它自带 4 像素，所以摆在 x = 0，字正好落在 PAD 那条竖线上
-      divider  分隔线的 (x, y, 宽)；没有按钮时是 None
-      actions  按钮区的 (x, y, 宽, 高)
-      buttons / names / numbers  同 rows_layout，坐标相对按钮区
-    宽取内容、顶栏、最宽的那一段里宽的那个（最窄 MIN_INNER_W），别的段拉满到这个宽
     """
     content_w, content_h = int(round(content_size[0])), int(round(content_size[1]))
     left = ((LABEL_W if label_w is None else label_w) + GAP) if labels else 0

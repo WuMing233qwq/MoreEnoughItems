@@ -262,6 +262,7 @@ class TooltipPath(object):
     TouchCloseSlot = TouchFrame + "/close_slot"  # 顶栏右边小 x 的插槽：脚本只摆它（右上角），小 x 自己的大小、偏移写在 JSON 里
     TouchClose = TouchCloseSlot + "/close"  # 小 x（扁平图标按钮；点击名 MenuConst.CloseName）：$flat_icon_size 与 offset 在 JSON 里调
     TouchContent = TouchFrame + "/content"  # 内容控件建在这里（尺寸跟内容）；触屏上内容不画自己的底，框画（BlankSprite）
+    TouchHoverScroll = TouchFrame + "/hover_scroll"  # 过长 HoverText 的扁平 2px 细滑条滚动容器（平时藏着，超界才用）
     TouchDivider = TouchFrame + "/divider"  # 内容与按钮区之间的分隔线
     TouchActions = TouchFrame + "/actions"  # 按钮区（panel）：候选的翻页行、图标操作条、「更多」的分隔线与文字按钮
     MenuBar = TouchActions + "/bar_{}"  # 图标操作条里第 i 个按钮（format）：图标在上、字在下，位置、尺寸、图标、文字、显隐都由脚本写
@@ -311,6 +312,7 @@ class MenuConst(object):
     CloseName = "button.mei.menu.close"  # 顶栏关闭按钮的 $pressed_button_name 与绑定名
     Icons = ("prev", "next")  # 图标按钮的槽名，与 mei_common.json 的 icon_prev / icon_next 一致；动作用 MenuAction(icon=槽名) 认领
     IconName = "button.mei.menu.icon.{}"  # 图标按钮的 $pressed_button_name 与绑定名（format 槽名）
+    ScrollTitleSubs = tuple(path + "/title" for path in FilterConst.ScrollContents)  # 滚动容器内层文字路径（兼容 PC/触屏 4 种结构）
     BackdropName = "button.mei.menu.backdrop"  # 宿主底板吞点击用的名字，不挂绑定
     GlyphPath = "textures/ui/mei/icons/{}"  # 操作条按钮的图标（format MenuAction.Glyph）：白图，脚本按状态染色
     FaceNormal = "textures/ui/mei/flat/btn"  # 按钮平时的底
@@ -480,6 +482,7 @@ class TreePath(object):
     MenuArrow = MenuStrip + "/arrow"
     MenuInfo = MenuContent + "/info"
     MenuPreview = MenuContent + "/preview"  # 配方预览的插槽（锚左上、尺寸跟内容）：PREVIEW 建在它下面（recipe_tree/controls/preview.py）
+    MenuHoverScroll = MenuFrame + "/hover_scroll"  # 过长节点 HoverText 的扁平 2px 细滑条滚动容器
     MenuDivider = MenuFrame + "/divider"
     MenuActions = MenuFrame + "/actions"
     MenuButton = MenuActions + "/button_{}"

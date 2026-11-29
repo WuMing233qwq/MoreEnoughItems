@@ -1228,6 +1228,8 @@ class RecipeTreeScript(object):
         from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys.binds import WheelTaken
         if WheelTaken():
             return  # 按着修饰键、正好有滚轮类的快捷键：这一下归快捷键，不滚画布
+        if self.Menu is not None and self.Menu.CapturesWheel():
+            return  # 节点菜单过长正文正在滚动：滚轮留给菜单内的 scrolling_panel
         if self.Ready and self.Canvas is not None:
             self.Canvas.Scroll(20 if args.get("direction") == 1 else -20)
 

@@ -1711,6 +1711,9 @@
                                         }
                                     },
                                     {
+                                        "hover_scroll@mei_common.hover_scroll_box": {}
+                                    },
+                                    {
                                         "divider@mei_common.flat_divider": {
                                             "size": [
                                                 0,
@@ -2039,5 +2042,102 @@
         "localize": false,
         "shadow": true,
         "text": ""
+    },
+    "flat_scroll_box": {
+        "type": "image",
+        "size": [
+            "100%",
+            "100%"
+        ],
+        "color": [
+            0.62,
+            0.64,
+            0.7
+        ],
+        "alpha": 0.78,
+        "fill": true,
+        "texture": "textures/ui/mei/white"
+    },
+    "flat_scroll_track": {
+        "type": "image",
+        "size": [
+            "100%",
+            "100%"
+        ],
+        "color": [
+            0.1,
+            0.11,
+            0.14
+        ],
+        "alpha": 0.35,
+        "fill": true,
+        "texture": "textures/ui/mei/white"
+    },
+    "hover_scroll_content": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            "100%",
+            "100%c"
+        ],
+        "controls": [
+            {
+                "title@mei_common.tooltip_title": {
+                    "size": [
+                        "100%",
+                        "default"
+                    ]
+                }
+            }
+        ]
+    },
+    "hover_scroll_box@common.scrolling_panel": {
+        "$allow_scrolling_even_when_content_fits": false,
+        "$scroll_size": [
+            2,
+            "100%"
+        ],
+        "$scroll_size_touch": [
+            2,
+            "100%"
+        ],
+        "$scroll_bar_left_padding_size": [
+            2,
+            0
+        ],
+        "$scroll_bar_right_padding_size": [
+            0,
+            0
+        ],
+        "$scroll_bar_left_padding_size_touch": [
+            2,
+            0
+        ],
+        "$scroll_bar_right_padding_size_touch": [
+            0,
+            0
+        ],
+        "$scroll_box_mouse_image_control": "mei_common.flat_scroll_box",
+        "$scroll_box_touch_image_control": "mei_common.flat_scroll_box",
+        "$scroll_track_image_control": "mei_common.flat_scroll_track",
+        "$scrolling_content": "mei_common.hover_scroll_content",
+        "$scrolling_pane_size": [
+            "100%",
+            "100%"
+        ],
+        "$scrolling_pane_size_touch": [
+            "100%",
+            "100%"
+        ],
+        "$show_background": false,
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "layer": 2,
+        "size": [
+            0,
+            0
+        ],
+        "visible": false
     }
 }

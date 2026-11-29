@@ -241,6 +241,12 @@ class TooltipManager(object):
         """ 亮着或正在建（藏着的内容控件不算） """
         return self.Current is not None
 
+    def BoundsHeight(self):  # type: () -> float
+        """ 当前可用贴边范围的像素高（供触屏菜单判断过长 HoverText 是否启用滚动容器）"""
+        if self.Bounds is None:
+            return 0.0
+        return max(0.0, float(self.Bounds[1][1] - self.Bounds[0][1]))
+
     def IsInside(self, panel):  # type: (any) -> bool
         """
         这一格是不是长在亮着的内容控件里（接受物品列表、配方预览的格子）。触屏菜单据此不给它们开新菜单 ——
@@ -367,6 +373,11 @@ class TooltipManager(object):
         self.TouchLayout = layout
         self.TouchReady = ready
 
+    def __TouchScrolled(self):  # type: () -> bool
+        """ 触屏菜单正文正由滚动容器承载时原内容面板处于隐藏态，不再读取其 GetSize 以免引发 (0, 0) 抖动 """
+        menu = getattr(self.MainNode, "Menu", None)
+        return bool(menu is not None and getattr(menu, "ScrollActive", False))
+
     def Relayout(self, measure=False):  # type: (bool) -> bool
         """
         触屏菜单的框里变了样（「更多」展开 / 收起，框变高 / 变矮；原地换了字）：照现在的内容尺寸当场重排、重摆（贴边按新尺寸算）。
@@ -382,7 +393,12 @@ class TooltipManager(object):
             # 当场排一次版（UpdateScreen(True)，同一帧算好）：菜单这一帧没刷新的显隐也一起排进去，所以经 flush（排完记下的就清了）
             mark_dirty(getattr(self.MainNode, "ScreenNode", None))
             flush()
-        self.__PlaceTouch(tip.GetSize())
+            size = tip.GetSize()
+        elif self.__TouchScrolled() and self.Placed is not None:
+            size = self.Placed
+        else:
+            size = tip.GetSize()
+        self.__PlaceTouch(size)
         return True
 
     def RetitleFor(self, panel, text):  # type: (any, any) -> bool
@@ -445,9 +461,12 @@ class TooltipManager(object):
             return False
         self.__Own(panel, rect, True)
         if self.Phase == PHASE_SHOWN and self.Host == HOST_TOUCH:
-            tip = self.MainNode.GetUIControl(self.Content) if self.Content is not None else None
-            if tip is not None:
-                self.__PlaceTouch(tip.GetSize())
+            if self.__TouchScrolled() and self.Placed is not None:
+                self.__PlaceTouch(self.Placed)
+            else:
+                tip = self.MainNode.GetUIControl(self.Content) if self.Content is not None else None
+                if tip is not None:
+                    self.__PlaceTouch(tip.GetSize())
         return True
 
     def CandidateIndexOf(self, panel):  # type: (any) -> int or None
@@ -867,6 +886,8 @@ class TooltipManager(object):
         显示中（触屏菜单）：内容尺寸变了就按新尺寸重新摆 —— 菜单里换了候选，标题（那个候选的悬停文字）行数会变；
         框、宿主的尺寸（吞点击的底板）和贴边都得跟着。只量一个控件，菜单开着时每帧一次
         """
+        if self.__TouchScrolled():
+            return
         tip = self.MainNode.GetUIControl(self.Content) if self.Content is not None else None
         if tip is None:
             return

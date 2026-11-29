@@ -47,7 +47,7 @@ from mod_log import logger
 
 from MEIScripts.constants.texts import MenuKindText
 from MEIScripts.constants.ui import (
-    ItemsBrowserPath, ItemsSidebarPath, MenuConst, MenuKey, RecipeDetailsPath, TooltipPath, UiPathConst,
+    ItemsBrowserPath, ItemsSidebarPath, MenuConst, MenuKey, RecipeDetailsPath, TooltipKind, TooltipPath, UiPathConst,
 )
 from MEIScripts.mei_mod.state.bookmarks import entry_identity
 from MEIScripts.mei_mod.ui_script.controls.item.panel import render_args
@@ -56,12 +56,14 @@ from MEIScripts.mei_mod.ui_script.mei_ui.menu.actions import (
     ACTIONS, SECTION_CANDIDATE, SECTION_COUNT, SECTIONS, MenuTarget, actions_for, kind_of, mute, split_bar,
 )
 from MEIScripts.mei_mod.ui_script.mei_ui.menu.layout import (
-    BAR_LIMIT, CARD_CLOSE_OFFSET, CLOSE_SIZE, DIVIDER_H, ICON_SIZE, TEXT_H, bar_width, button_width, card_layout,
+    BAR_LIMIT, CARD_CLOSE_OFFSET, CLOSE_SIZE, DIVIDER_H, ICON_SIZE, PAD, TEXT_H, bar_width, button_width, card_layout,
     number_width, real_width,
 )
-from MEIScripts.mei_mod.ui_script.mei_ui.menu.ruler import TextRuler
+from MEIScripts.mei_mod.ui_script.mei_ui.menu.ruler import TextRuler, match_font
+from MEIScripts.mei_mod.ui_script.mei_ui.menu.scroll import clamp_content, find_scroll_title
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details.modules.feedback import DescribeItem
-from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.layout import SIDE_LEFT, SIDE_RIGHT
+from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.layout import SIDE_LEFT, SIDE_RIGHT, contains
+from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.manager import mouse_pos
 from MEIScripts.utils import utilities
 from MEIScripts.utils.binder import ScreenBinder
 from MEIScripts.utils.text import error_text, native_str, to_unicode
@@ -230,6 +232,7 @@ class TouchMenu(object):
         self.__Written = {}  # type: dict  # 写过的显隐、字、位置、大小、底图、颜色（(路径, 哪一样) -> 值）：一样的不再碰引擎
         self.__Ruler = None  # type: TextRuler or None  # 量字宽（ruler.py）：第一次用到才取覆盖层里那排 label
         self.__Refine = False  # type: bool  # 排的时候有字还没量（照估的宽排了）：量好了重排一次
+        self.ScrollActive = False  # type: bool  # 过长 HoverText 正在用 2px 扁平细滑条滚动容器承载
 
     def OnCreate(self):
         """ 开界面：复位框里的控件（两个方向都写，§22），挂点击绑定 """
@@ -533,14 +536,22 @@ class TouchMenu(object):
             pager = (icon_w, icon_h, number_width(value, real_width))
         close_size, close_offset = self.__CloseGeometry()
         has_icon = target is not None and icon_render(target.Panel) is not None
-        geo = card_layout(content_size, bar, more, self.More, pager, has_icon, real_width(self.KindText()),
-                          close_size, close_offset)
+        kind_w = real_width(self.KindText())
+        geo = card_layout(content_size, bar, more, self.More, pager, has_icon, kind_w, close_size, close_offset)
+        scroll_on, view_h = False, 0
+        if target is not None and getattr(self.Tooltip, "Current", None) == TooltipKind.Title:
+            bounds_h = self.Tooltip.BoundsHeight() if hasattr(self.Tooltip, "BoundsHeight") else 0.0
+            overhead = geo["size"][1] - max(0, int(round(content_size[1])) - 2 * PAD)
+            scroll_on, clamped, view_h = clamp_content(content_size, bounds_h, overhead)
+            if scroll_on:
+                geo = card_layout(clamped, bar, more, self.More, pager, has_icon, kind_w, close_size, close_offset)
         if geo["icon"] is not None:
             self.__Move(TooltipPath.TouchIcon, geo["icon"])
         self.__Move(TooltipPath.TouchKind, geo["kind"])
         x, y, width, height = geo["close"]
         self.__Move(TooltipPath.TouchCloseSlot, (x, y), (width, height))
         self.__Move(TooltipPath.TouchContent, geo["content"])
+        self.__ApplyHoverScroll(scroll_on, target, geo, view_h)
         divider = geo["divider"]
         if divider is not None:
             x, y, width = divider
@@ -564,6 +575,48 @@ class TouchMenu(object):
             if slot < MenuConst.PoolSize:
                 self.__Move(button_path(slot), (x, y), (width, height))
         return geo["size"]
+
+    def CapturesWheel(self):  # type: () -> bool
+        """ 菜单开着且过长 HoverText 正在滚动、光标落在菜单框内时吃掉滚轮，防止穿透翻物品栏 / 配方页 """
+        if not self.IsOpen() or not self.ScrollActive:
+            return False
+        pos = mouse_pos()
+        if pos is None:
+            return False
+        frame = self.__Control(TooltipPath.TouchFrame)
+        if frame is None:
+            return False
+        try:
+            rect = utilities.GetControlRectSize(frame)
+        except Exception:  # noqa
+            return False
+        return contains(rect, pos)
+
+    def __HideHoverScroll(self):
+        """ 退回常规内容显示（关闭 / 切换目标 / 重新量字前必走，避免内容容器保持隐藏导致量不到新尺寸）"""
+        self.ScrollActive = False
+        self.__Show(TooltipPath.TouchContent, True)
+        self.__Show(TooltipPath.TouchHoverScroll, False)
+
+    def __ApplyHoverScroll(self, on, target, geo, view_h):  # type: (bool, any, dict, int) -> None
+        """ 过长 HoverText 切换为 2px 细扁平滑条 scrolling_panel；未超界时显式隐藏滚动容器、显示原内容 """
+        if not on or target is None or view_h <= 0:
+            self.__HideHoverScroll()
+            return
+        title_ctrl = find_scroll_title(self.MainNode.GetUIControl, TooltipPath.TouchHoverScroll, MenuConst.ScrollTitleSubs)
+        if title_ctrl is None:
+            self.__HideHoverScroll()
+            return
+        text = menu_title(target.Panel)
+        label = title_ctrl.asLabel()
+        if label is not None:
+            label.SetText(native_str(text))
+            match_font(label, text)
+        inner_w = max(1, int(geo["size"][0]) - 2 * PAD)
+        self.__Move(TooltipPath.TouchHoverScroll, (PAD, geo["content"][1] + PAD), (inner_w, int(view_h)))
+        self.__Show(TooltipPath.TouchContent, False)
+        self.__Show(TooltipPath.TouchHoverScroll, True)
+        self.ScrollActive = True
 
     def __IconSize(self):  # type: () -> tuple
         """
@@ -686,6 +739,9 @@ class TouchMenu(object):
         self.__SetText(TooltipPath.TouchKind, u"")
         self.__Show(TooltipPath.TouchKind, False)
         self.__Show(TooltipPath.TouchClose, False)
+        self.__Show(TooltipPath.TouchContent, True)
+        self.__Show(TooltipPath.TouchHoverScroll, False)
+        self.ScrollActive = False
         self.__Show(TooltipPath.TouchDivider, False)
         self.__Show(TooltipPath.MenuMoreLine, False)
         self.__Move(TooltipPath.TouchActions, (0, 0), (0, 0))
@@ -783,6 +839,8 @@ class TouchMenu(object):
         self.More = False
         self.__Armed = None
         self.__Seek = None
+        if self.ScrollActive:
+            self.__HideHoverScroll()
         if target is not None:
             self.__ResumeRotation(target.Panel)
 
