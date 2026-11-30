@@ -30,7 +30,7 @@ MEI 编辑器的控制器（docs/architecture/user_recipes.md §12、§13）。�
 import mod.client.extraClientApi as clientApi
 from mod_log import logger
 
-from MEIScripts.constants.texts import EditorText, UserText
+from MEIScripts.constants.texts import EditorText, ManagerText, UserText
 from MEIScripts.constants.ui import EditorConst, EditorPath, UiPathConst
 from MEIScripts.mei_mod.state import BookmarkResolver, UserRecipeManager
 from MEIScripts.mei_mod.state.bookmarks import item_data, item_key
@@ -44,7 +44,9 @@ from MEIScripts.utils.text import error_text, native_str
 
 from . import panels
 from .form import Form, fit
+from .manage import ManageController
 from .modules import draft
+from .picker import TemplatePicker
 from .workspace import Workspace
 from MEIScripts.mei_mod.ui_script.mei_ui.blocks.row import row_layout
 
@@ -56,8 +58,8 @@ WORK_MARGIN = 8
 MIN_WINDOW = 310
 """ 窗口至少这么宽：顶栏左右两排按钮（174 + 128）不叠在一起 """
 
-PAGE_NAME_W = 62
-""" 顶栏页面名那一格（page_slot 64 宽）：长名字截短，不盖住两边的箭头 """
+PAGE_NAME_W = 50
+""" 顶栏页面名那一格（page_pick 58 宽）：长名字截短，给右侧预览与保存按钮留出呼吸空间 """
 
 LAYOUT_FRAMES = 10
 """ 隔这么多帧看一眼屏幕、物品栏的尺寸变没变（刚建的物品栏要几帧才排好）"""
@@ -71,7 +73,7 @@ def _unicode(text):  # type: (any) -> unicode
 
 class EditorScript(object):
 
-    UI, RECIPE = "ui", "recipe"
+    MANAGE, UI, RECIPE = "manage", "ui", "recipe"
 
     def __init__(self, screen, main, request):
         self.Screen = screen
@@ -87,7 +89,7 @@ class EditorScript(object):
         self.PickProp = None  # type: tuple or None  # (第几块, 属性的键)：物品属性正在等着点物品栏
         self.Typed = {}  # type: dict  # (第几块, 属性的键) -> 输入框里打的物品（和存的对得上时照它显示，不把玩家打的字改写掉）
         self.PresetName = draft.DEFAULT_PRESET
-        self.Group = self.Request.get("group")  # type: str or None  # 这一回新建的页面放进哪个分组（从管理器开的）
+        self.Group = self.Request.get("group")  # type: str or None  # 这一回新建的页面放进哪个分组（从管理视图开的）
         # 界面模式：正在排的页面（拷贝）
         self.Draft = None  # type: dict or None
         self.Dirty = False
@@ -106,6 +108,8 @@ class EditorScript(object):
         self.Frame = 0
         self.Form = None  # type: Form or None
         self.Work = None  # type: Workspace or None
+        self.Manage = None  # type: ManageController or None
+        self.Picker = None  # type: TemplatePicker or None
         self.Top = {}  # type: dict
 
     # 生命周期
@@ -114,10 +118,13 @@ class EditorScript(object):
         self.Main.Editor = self
         self.Form = Form(self.Screen, self.OnForm)
         self.Work = Workspace(self.Screen, self.OnBlock, self.OnBlank, self.OnMoved, self.ClampAt)
+        self.Manage = ManageController(self)
+        self.Manage.InitGroup(self.Group)
+        self.Picker = TemplatePicker(self.Screen, self.JumpToPage, self.CreateFromPreset, self.Holds)
         self.Bindings = ScreenBinder(self.Screen)
+        left_names = ("tab_manage", "tab_ui", "tab_recipe", "page_prev", "page_pick", "page_next", "page_new")
         for name in EditorConst.TopButtons:
-            path = EditorPath.LeftBar if name in ("tab_ui", "tab_recipe", "page_prev", "page_next", "page_new") \
-                else EditorPath.RightBar
+            path = EditorPath.LeftBar if name in left_names else EditorPath.RightBar
             control = self.Screen.GetBaseUIControl("{}/{}".format(path, name))
             if control is not None:
                 self.Top[name] = ControlWriter(self.Screen, control)
@@ -126,9 +133,19 @@ class EditorScript(object):
         # 物品栏的显隐归编辑器：两个方向都显式写一遍（界面状态跨开关存活，引擎结论 §22）
         self.Main.ShowEditorBrowser(self.ItemsOpen)
 
+    @staticmethod
+    def UserRecipesEnabled():  # type: () -> bool
+        from .settings import IsUserRecipesEnabled
+        return IsUserRecipesEnabled()
+
     def __Begin(self):
-        """ 按打开时带的请求定从哪开始：改某条配方、给某样物品加配方、改某个页面；什么都没带就是界面模式的第一个页面 """
+        """ 按打开时带的请求定从哪开始：管理视图、改某条配方、给某样物品加配方、改某个页面 """
         request = self.Request
+        if request.get("mode") == self.MANAGE or not self.UserRecipesEnabled():
+            self.Mode = self.MANAGE
+            self.ItemsOpen = False
+            self.Refresh()
+            return
         recipe = UserRecipeManager.Recipe(request.get("recipe")) if request.get("recipe") else None
         if recipe is not None and UserRecipeManager.Page(recipe["page"]) is not None:
             self.__EnterRecipe(UserRecipeManager.Page(recipe["page"]))
@@ -162,6 +179,8 @@ class EditorScript(object):
                 bindings.UnbindAll()
             except Exception as e:  # noqa
                 logger.warn("[MEI/editor] 摘编辑器顶栏的绑定失败: {}".format(error_text(e)))
+        if self.Manage is not None:
+            self.Manage.Destroy()
         if self.Work is not None:
             self.Work.Clear()
         forget_screen(self.Screen)
@@ -173,12 +192,16 @@ class EditorScript(object):
             if self.Frame % LAYOUT_FRAMES == 1:
                 self.Layout()
             self.Form.Poll()
-            moving = self.Work.Update()
-            if moving is not None:
-                index, x, y = moving
-                block_type = self.TypeOf(self.Draft["blocks"][index]) if self.Mode == self.UI else None
-                if block_type is not None:
-                    self.Work.SetStatus(EditorText.Moved.format(localize(block_type.NameKey), x, y))
+            if self.Mode == self.MANAGE:
+                if self.Manage is not None:
+                    self.Manage.Poll()
+            else:
+                moving = self.Work.Update()
+                if moving is not None:
+                    index, x, y = moving
+                    block_type = self.TypeOf(self.Draft["blocks"][index]) if self.Mode == self.UI else None
+                    if block_type is not None:
+                        self.Work.SetStatus(EditorText.Moved.format(localize(block_type.NameKey), x, y))
             if self.ToastLeft > 0:
                 self.ToastLeft -= 1
                 if self.ToastLeft == 0:
@@ -195,29 +218,34 @@ class EditorScript(object):
 
     def TextSnapshot(self):  # type: () -> tuple
         """ 快捷键判断这一下是不是打进了输入框（hotkeys/manager.py）"""
-        return self.Form.TextSnapshot() if self.Form is not None else ()
+        left = self.Form.TextSnapshot() if self.Form is not None else ()
+        if self.Mode == self.MANAGE and self.Manage is not None:
+            return left + self.Manage.TextSnapshot()
+        return left
 
     # 摆
 # ======================================================================================================================
     def Layout(self, force=False):
-        """ 窗口占满屏幕里物品栏左边的地方；左栏、物品栏开合时工作区跟着变；太窄收起一边 """
+        """ 窗口占满屏幕里物品栏左边的地方；左栏、物品栏开合时工作区跟着变；管理视图始终显示两栏 """
         root = self.Screen.GetBaseUIControl(EditorPath.Root)
         if root is None:
             return
         width, height = (int(v) for v in root.GetSize())
-        items = self.__ItemsWidth()
-        min_work = self.MinWork()
-        if self.LeftOpen and self.ItemsOpen and width - 8 - items - 8 - EditorConst.LeftWidth < min_work:
+        managing = self.Mode == self.MANAGE
+        items = 0 if managing else self.__ItemsWidth()
+        min_work = 180 if managing else self.MinWork()
+        left_open = True if managing else self.LeftOpen
+        if not managing and left_open and self.ItemsOpen and width - 8 - items - 8 - EditorConst.LeftWidth < min_work:
             if self.Mode == self.UI and not self.Picking():
                 self.OpenItems(False, layout=False)
             else:
-                self.LeftOpen = False
+                self.LeftOpen = left_open = False
             items = self.__ItemsWidth()
-        key = (width, height, items, self.LeftOpen, self.ItemsOpen, min_work)
+        key = (width, height, items, left_open, self.ItemsOpen, min_work, managing)
         if key == self.LayoutKey and not force:
             return
         self.LayoutKey = key
-        least = max(MIN_WINDOW, (EditorConst.LeftWidth if self.LeftOpen else 0) + min_work + EditorConst.Pad * 2)
+        least = max(MIN_WINDOW, (EditorConst.LeftWidth if left_open else 0) + min_work + EditorConst.Pad * 2)
         window_w, window_h = max(least, width - 8 - items), max(80, height - 8)
         top = EditorConst.TopHeight + EditorConst.Pad * 2 - 2
         window = self.Screen.GetBaseUIControl(EditorPath.Window)
@@ -227,12 +255,17 @@ class EditorScript(object):
         body_h = window_h - top - EditorConst.Pad
         left = self.Screen.GetBaseUIControl(EditorPath.Left)
         if left is not None:
-            left.SetVisible(self.LeftOpen, False)
+            left.SetVisible(left_open, False)
             mark_dirty(self.Screen)
             left.SetFullSize("y", {"absoluteValue": body_h})
         self.Form.Height = body_h
-        left_w = EditorConst.LeftWidth if self.LeftOpen else 0
-        self.Work.Place((EditorConst.Pad + left_w, top), (window_w - EditorConst.Pad * 2 - left_w, body_h))
+        left_w = EditorConst.LeftWidth if left_open else 0
+        body_pos = (EditorConst.Pad + left_w, top)
+        body_size = (window_w - EditorConst.Pad * 2 - left_w, body_h)
+        if self.Work is not None:
+            self.Work.Place(body_pos, body_size)
+        if self.Manage is not None:
+            self.Manage.Place(body_pos, body_size)
         self.Refresh()
 
     def MinWork(self):  # type: () -> int
@@ -260,24 +293,37 @@ class EditorScript(object):
     # 刷新
 # ======================================================================================================================
     def Refresh(self, form=True):
-        """ 顶栏、工作区、左栏、状态栏照现在的状态写一遍（都只写变了的）"""
+        """ 顶栏、工作区 / 管理区、左栏、状态栏照现在的状态写一遍（都只写变了的）"""
         try:
             self.__RefreshTop()
-            page = self.ShownPage()
-            if page is None:
-                return
-            self.Work.HoldersFirst = self.Mode == self.RECIPE
-            self.Work.Show(page, not self.Preview)
-            entries, fields, top = self.__ShownContent(page)
-            self.Work.SetContent(entries, fields, top)
-            if self.Mode == self.UI:
-                self.Work.Select(None if self.Preview else self.Selected, True)
+            managing = self.Mode == self.MANAGE
+            if self.Manage is not None:
+                self.Manage.Show(managing)
+            if self.Work is not None and self.Work.Work is not None:
+                self.Work.Work.SetVisible("", not managing)
+            if managing:
+                if self.Manage is not None:
+                    self.Manage.Refresh()
+                    if form:
+                        self.Form.Show(self.Manage.LeftRows())
             else:
-                self.Work.Select(self.Cell, False)
-            self.Work.Painter.Paint()
-            if form:
-                self.Form.Show(panels.rows(self))
-            self.Work.SetStatus(self.__StatusText(page), self.__HintText())
+                page = self.ShownPage()
+                if page is not None:
+                    self.Work.HoldersFirst = self.Mode == self.RECIPE
+                    self.Work.Show(page, not self.Preview, raw_vars=False)
+                    entries, fields, top, rvars, hidden = self.__ShownContent(page)
+                    self.Work.SetContent(entries, fields, top, rvars, hidden)
+                    if self.Mode == self.UI:
+                        self.Work.Select(None if self.Preview else self.Selected, True)
+                    else:
+                        self.Work.Select(None if self.Preview else self.Cell, False)
+                    self.Work.Painter.Paint()
+                    if form:
+                        self.Form.Show(panels.rows(self))
+                    self.Work.SetStatus(self.__StatusText(page), self.__HintText())
+            if self.Picker is not None and self.Picker.IsOpen():
+                shown = self.ShownPage() or {}
+                self.Picker.Refresh(shown.get("id"))
         except Exception as e:  # noqa
             logger.error("[MEI/editor] 编辑器刷新出错: {}".format(error_text(e)))
         flush()
@@ -285,53 +331,68 @@ class EditorScript(object):
     def ShownPage(self):  # type: () -> dict or None
         if self.Mode == self.UI:
             return self.Draft
-        return self.RPage
+        if self.Mode == self.RECIPE:
+            return self.RPage
+        return None
 
     def __ShownContent(self, page):  # type: (dict) -> tuple
         """ 工作区里显示哪条配方：界面模式是空的（预览时是这一页存着的第一条），配方模式是正在填的那条 """
         if self.Mode == self.UI:
             if not self.Preview or not page.get("id"):
-                return {}, {}, {}
+                return {}, {}, {}, {}, ()
             saved = UserRecipeManager.Recipes(page["id"])
             recipe = saved[0] if saved else None
         else:
             saved = UserRecipeManager.Recipes(page["id"])
             recipe = self.RDraft
         if recipe is None:
-            return {}, {}, {}
+            return {}, {}, {}, {}, ()
         top = {}
         for entry in list(saved) + [recipe]:
             for field, value in (entry.get("f") or {}).items():
                 if field not in top or value > top[field]:
                     top[field] = value
-        return draft.entries_of(recipe, self.__Ingredient), recipe.get("f") or {}, top
+        return (draft.entries_of(recipe, self.__Ingredient), recipe.get("f") or {}, top,
+                recipe.get("vars") or {}, recipe.get("hidden") or ())
 
     def __Ingredient(self, entry):
         return make_ingredient(entry, BookmarkResolver.ResolveItem, ItemManager.ResolveTag)
 
     def __RefreshTop(self):
+        managing = self.Mode == self.MANAGE
         ui = self.Mode == self.UI
-        texts = {"tab_ui": EditorText.TabUi, "tab_recipe": EditorText.TabRecipe, "save": EditorText.Save,
+        recipe = self.Mode == self.RECIPE
+        enabled = self.UserRecipesEnabled()
+        texts = {"tab_manage": EditorText.TabManage, "tab_ui": EditorText.TabUi, "tab_recipe": EditorText.TabRecipe,
+                 "save": EditorText.SavePageBtn if ui else EditorText.SaveRecipeBtn,
                  "preview": EditorText.EndPreview if self.Preview else EditorText.Preview}
         for name, text in texts.items():
             writer = self.Top.get(name)
             if writer is not None:
                 writer.SetText(EditorPath.ButtonLabel, text)
-        for name, on in (("tab_ui", ui), ("tab_recipe", not ui), ("preview", self.Preview)):
+        for name, on in (("tab_manage", managing), ("tab_ui", ui), ("tab_recipe", recipe),
+                         ("preview", self.Preview and not managing),
+                         ("save", (self.Dirty if ui else self.RDirty) and not managing),
+                         ("page_pick", self.Picker is not None and self.Picker.Mode == TemplatePicker.SWITCH)):
             writer = self.Top.get(name)
             if writer is not None:
                 writer.SetVisible("/on", on)
-        for name in ("preview", "page_new"):
+        for name in ("tab_ui", "tab_recipe"):
             writer = self.Top.get(name)
             if writer is not None:
-                writer.SetVisible(EditorPath.ButtonMask, not ui)
-        page = self.ShownPage() or {}
-        name = _unicode(page.get("name")) or (EditorText.NewPage if not page.get("id") else EditorText.Unnamed)
-        if (self.Dirty if ui else self.RDirty):
-            name += EditorText.Dirty
-        label = self.Screen.GetBaseUIControl(EditorPath.PageName)
-        if label is not None:
-            label.asLabel().SetText(native_str(fit(name, PAGE_NAME_W)))
+                writer.SetVisible(EditorPath.ButtonMask, not enabled)
+        for name in ("page_prev", "page_pick", "page_next", "page_new", "preview", "save", "left", "items"):
+            writer = self.Top.get(name)
+            if writer is not None:
+                writer.SetVisible("", not managing)
+        if not managing:
+            page = self.ShownPage() or {}
+            name = _unicode(page.get("name")) or (EditorText.NewPage if not page.get("id") else EditorText.Unnamed)
+            if (self.Dirty if ui else self.RDirty):
+                name += EditorText.Dirty
+            writer = self.Top.get("page_pick")
+            if writer is not None:
+                writer.SetText(EditorPath.ButtonLabel, fit(name, PAGE_NAME_W - 6) + u" ▾")
 
     def __StatusText(self, page):  # type: (dict) -> any
         if self.Mode == self.RECIPE:
@@ -563,12 +624,28 @@ class EditorScript(object):
     def SwitchMode(self, mode):
         if mode == self.Mode:
             return
+        if self.Picker is not None:
+            self.Picker.Close()
+        if mode == self.MANAGE:
+            self.Mode = self.MANAGE
+            self.Preview = False
+            self.OpenItems(False, layout=False)
+            self.Layout(force=True)
+            return
+        if not self.UserRecipesEnabled():
+            self.Toast(ManagerText.NeedEnable)
+            return
         if mode == self.RECIPE:
+            if self.Mode == self.UI and self.Dirty and not self.Confirm("leave_ui"):
+                self.Toast(EditorText.SaveBeforeRecipe)
+                return
             pages = UserRecipeManager.Pages()
             if not pages:
                 self.Toast(EditorText.NeedPage)
                 return
             current = self.Draft.get("id") if self.Draft else None
+            if not current and self.Manage is not None:
+                current = self.Manage.SelectedPage
             page = UserRecipeManager.Page(current) if current else None
             self.__EnterRecipe(page or pages[0])
             self.LoadRecipe(0, force=True)
@@ -576,9 +653,79 @@ class EditorScript(object):
             return
         self.Mode = self.UI
         self.Cell = None
+        self.Preview = False
         if self.Draft is None:
-            self.LoadPage(0)
-        self.OpenItems(False)
+            pages = [p["id"] for p in UserRecipeManager.Pages()]
+            preferred = self.Manage.SelectedPage if self.Manage is not None else None
+            self.LoadPage(pages.index(preferred) if preferred in pages else 0)
+        self.OpenItems(False, layout=False)
+        self.Layout(force=True)
+
+    def JumpToPage(self, page_id):
+        """ 从管理视图或页面选择浮层直达指定页面 """
+        pages = [p["id"] for p in UserRecipeManager.Pages()]
+        if page_id not in pages:
+            return
+        if self.Mode == self.RECIPE:
+            if self.RDirty and not self.Confirm("discard_recipe"):
+                self.Toast(EditorText.Discard)
+                return
+            self.RPage = UserRecipeManager.Page(page_id)
+            self.LoadRecipe(0, force=True)
+            return
+        if self.Dirty and not self.Confirm("discard_page"):
+            self.Toast(EditorText.Discard)
+            return
+        self.LoadPage(pages.index(page_id))
+        self.OpenItems(False, layout=False)
+        self.Layout(force=True)
+
+    def JumpToRecipe(self, recipe_id):
+        """ 从管理视图的配方卡片直达配方模式的指定条目 """
+        recipe = UserRecipeManager.Recipe(recipe_id)
+        if recipe is None:
+            return
+        page = UserRecipeManager.Page(recipe["page"])
+        if page is None:
+            return
+        self.__EnterRecipe(page)
+        ids = [entry["id"] for entry in UserRecipeManager.Recipes(page["id"])]
+        self.LoadRecipe(ids.index(recipe_id) if recipe_id in ids else 0, force=True)
+        self.Layout(force=True)
+
+    def JumpToNewRecipe(self, page_id):
+        """ 从管理视图的「+ 配方」直达配方模式新建条目 """
+        page = UserRecipeManager.Page(page_id)
+        if page is None:
+            return
+        self.__EnterRecipe(page)
+        self.LoadRecipe(len(UserRecipeManager.Recipes(page_id)), force=True)
+        self.Layout(force=True)
+
+    def OpenPresetPicker(self):
+        """ 打开带微缩图的新建模板浮层 """
+        if self.Picker is not None:
+            shown = self.ShownPage() or {}
+            self.Picker.Toggle(TemplatePicker.NEW, shown.get("id"))
+            self.Refresh(form=False)
+
+    def CreateFromPreset(self, preset_name):
+        """ 从带图预设模板新建页面并切入界面模式 """
+        if self.Dirty and not self.Confirm("discard_page"):
+            self.Toast(EditorText.Discard)
+            return
+        self.Mode = self.UI
+        self.Draft = draft.new_page(preset_name)
+        self.Dirty = False
+        self.Selected = None
+        self.Preview = False
+        self.PickStation = None
+        self.PickProp = None
+        self.Typed = {}
+        self.LeftTab = "page"
+        self.OpenItems(False, layout=False)
+        self.Toast(EditorText.PresetCreated.format(EditorText.Presets.get(preset_name, _unicode(preset_name))))
+        self.Layout(force=True)
 
     def StepPage(self, step):
         pages = UserRecipeManager.Pages()
@@ -642,6 +789,10 @@ class EditorScript(object):
         self.Refresh()
 
     def Close(self):
+        if self.Picker is not None and self.Picker.IsOpen():
+            self.Picker.Close()
+            self.Refresh(form=False)
+            return
         if (self.Dirty or self.RDirty) and not self.Confirm("close"):
             self.Toast(EditorText.Discard)
             return
@@ -658,17 +809,26 @@ class EditorScript(object):
         return handler
 
     def OnTop(self, name):
-        if name == "tab_ui":
+        if name == "tab_manage":
+            self.SwitchMode(self.MANAGE)
+        elif name == "tab_ui":
             self.SwitchMode(self.UI)
         elif name == "tab_recipe":
             self.SwitchMode(self.RECIPE)
         elif name in ("page_prev", "page_next"):
             self.StepPage(1 if name == "page_next" else -1)
+        elif name == "page_pick":
+            if self.Picker is not None:
+                shown = self.ShownPage() or {}
+                self.Picker.Toggle(TemplatePicker.SWITCH, shown.get("id"))
+                self.Refresh(form=False)
         elif name == "page_new":
-            self.NewPage()
-        elif name == "preview" and self.Mode == self.UI:
+            self.OpenPresetPicker()
+        elif name == "preview" and self.Mode in (self.UI, self.RECIPE):
             self.Preview = not self.Preview
             self.Selected = None
+            if self.Preview:
+                self.Cell = None
             self.Refresh()
         elif name == "save":
             self.Save()
@@ -679,20 +839,17 @@ class EditorScript(object):
             self.OpenItems(not self.ItemsOpen)
         elif name == "close_button":
             self.Close()
-        elif name == "manager":
-            self.OpenManager()
 
     def OpenManager(self):
-        """ 顶栏的分组按钮：管理器就在下面（编辑器是从它开的）就关掉编辑器回去，不然压一个上来（选中这一页所在的分组）"""
-        from MEIScripts.mei_mod.ui_script.mei_ui.manager import ActiveManager, OpenManager
-        if ActiveManager() is not None:
-            self.Close()
-            return
-        page = self.ShownPage() or {}
-        OpenManager(group=UserRecipeManager.GroupOf(page["id"]) if page.get("id") else None)
+        """ 兼容入口：直接切到统一界面的「管理」视图 """
+        self.SwitchMode(self.MANAGE)
 
     def OnForm(self, key, op, value):
         try:
+            if self.Mode == self.MANAGE:
+                if self.Manage is not None:
+                    self.Manage.OnLeft(key, op, value)
+                return
             if key == "__pager":
                 self.Refresh()
                 return
@@ -810,6 +967,7 @@ class EditorScript(object):
                 if entry and key in entry:
                     filled[key] = entry[key]
             draft.set_cell(self.RDraft, role, number, filled)
+            draft.set_hidden(self.RDraft, role, number, False)
             if entry is None and mode == "one":
                 following = draft.next_empty(self.RPage["blocks"], self.RDraft, self.Cell, self.Holds)
                 if following is not None:

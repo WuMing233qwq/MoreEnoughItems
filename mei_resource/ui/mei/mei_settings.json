@@ -1,1180 +1,1011 @@
 {
     "namespace": "mei_settings",
-    "general_tab@settings_common.section_toggle_base": {
-        "$toggle_view_binding_name": "mei_general_tab_toggle",
-        "$glyph_texture": "textures/ui/video_glyph",
-        "$glyph_color_texture": "textures/ui/video_glyph_color",
-        "$glyph_size": [ 15, 12 ],
-        "$button_text": "options.mei.general.tab",
-        "$toggle_property_bag": {
-            "#panel_title": "options.mei.general.title"
-        }
-    },
-    "about_tab@settings_common.section_toggle_base": {
-        "$toggle_view_binding_name": "mei_about_tab_toggle",
-        "$glyph_texture": "textures/ui/creator_glyph",
-        "$glyph_color_texture": "textures/ui/creator_glyph_color",
-        "$glyph_size": [ 17, 17 ],
-        "$button_text": "options.mei.about.tab",
-        "$toggle_property_bag": {
-            "#panel_title": "options.mei.about.title"
-        }
-    },
-    "editor_tab@settings_common.section_toggle_base": {
-        "$toggle_view_binding_name": "mei_editor_tab_toggle",
-        "$glyph_texture": "textures/ui/dev_glyph",
-        "$glyph_color_texture": "textures/ui/dev_glyph_color",
-        "$glyph_size": [ 14, 14 ],
-        "$button_text": "options.mei.editor.tab",
-        "$toggle_property_bag": {
-            "#panel_title": "options.mei.editor.title"
-        }
-    },
-    "keys_tab@settings_common.section_toggle_base": {
-        "$toggle_view_binding_name": "mei_keys_tab_toggle",
-        "$glyph_texture": "textures/ui/keyboard_and_mouse_glyph",
-        "$glyph_color_texture": "textures/ui/keyboard_and_mouse_glyph_color",
-        "$glyph_size": [ 19, 9 ],
-        "$button_text": "options.mei.keys.tab",
-        "$toggle_property_bag": {
-            "#panel_title": "options.mei.keys.title"
-        }
-    },
-    "selector_panel": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "$mei_section_header": "options.mei.group",
-        "controls": [
+    "settings_screen@common.base_screen": {
+        "$background_animations": [],
+        "$screen_animations": [],
+        "$screen_content": "mei_settings.settings_root",
+        "$use_loading_bars": false,
+        "button_mappings": [
             {
-                "spacer": {
-                    "type": "panel",
-                    "size": [ 2, 8 ]
-                }
+                "from_button_id": "button.menu_cancel",
+                "mapping_type": "global",
+                "to_button_id": "button.mei.settings.close"
             },
             {
-                "group_label@settings_common.selector_group_label": {
-                    "text": "$mei_section_header"
-                }
-            },
-            {
-                "general_tab@mei_settings.general_tab": {
-                    "$toggle_group_forced_index": 2026102601,
-                    "$tts_section_header": "$mei_section_header"
-                }
-            },
-            {
-                "editor_tab@mei_settings.editor_tab": {
-                    "$toggle_group_forced_index": 2026111501,
-                    "$tts_section_header": "$mei_section_header"
-                }
-            },
-            {
-                "keys_tab@mei_settings.keys_tab": {
-                    "$toggle_group_forced_index": 2026102903,
-                    "$tts_section_header": "$mei_section_header"
-                }
-            },
-            {
-                "about_tab@mei_settings.about_tab": {
-                    "$toggle_group_forced_index": 2026102602,
-                    "$tts_section_header": "$mei_section_header"
-                }
-            }
-        ]
-    },
-    "sections": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "controls": [
-            {
-                "general_section@mei_settings.general_section": {
-                    "visible": false
-                }
-            },
-            {
-                "editor_section@mei_settings.editor_section": {
-                    "visible": false
-                }
-            },
-            {
-                "keys_section@mei_settings.keys_section": {
-                    "visible": false
-                }
-            },
-            {
-                "about_section@mei_settings.about_section": {
-                    "visible": false
-                }
-            }
-        ]
-    },
-    "editor_section": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "anchor_from": "top_left",
-        "anchor_to": "top_left",
-        "bindings": [
-            {
-                "binding_type": "view",
-                "source_control_name": "mei_editor_tab_toggle",
-                "source_property_name": "#toggle_state",
-                "target_property_name": "#visible"
+                "from_button_id": "button.menu_inventory_cancel",
+                "mapping_type": "global",
+                "to_button_id": "button.mei.settings.close"
             }
         ],
+        "is_showing_menu": true
+    },
+    "nav_tab_button@common.button": {
+        "$tab_icon|default": "textures/ui/mei/icons/setting",
+        "$tab_text|default": "",
+        "$pressed_button_name|default": "button.mei.settings.unused",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            "100% - 8px",
+            18
+        ],
+        "layer": 2,
         "controls": [
             {
-                "editor_group@settings_common.option_group_label": {
-                    "$text": "options.mei.editor.group",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
+                "default@mei_common.flat_button_face": {
+                    "$flat_face_texture": "textures/ui/mei/flat/btn"
                 }
             },
             {
-                "user_recipes@settings_common.option_toggle": {
-                    "$option_label": "options.mei.editor.enabled",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.user_recipes",
-                    "$option_binding_name": "#mei.settings.user_recipes.state"
+                "hover@mei_common.flat_button_face": {
+                    "$flat_face_texture": "textures/ui/mei/flat/btn_hover"
                 }
             },
             {
-                "editor_info@mei_settings.tips_label": {
-                    "$text": "#mei.settings.editor",
-                    "$text_bindings": [
-                        {
-                            "binding_name": "#mei.settings.editor"
-                        }
+                "pressed@mei_common.flat_button_face": {
+                    "$flat_face_texture": "textures/ui/mei/flat/btn_pressed"
+                }
+            },
+            {
+                "on": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
                     ],
-                    "$line_padding": 2.0
+                    "layer": 2,
+                    "visible": false,
+                    "texture": "textures/ui/mei/flat/btn_on"
                 }
             },
             {
-                "open_editor@settings_common.action_button": {
-                    "$button_text": "options.mei.editor.open",
-                    "$pressed_button_name": "button.mei.settings.open_editor",
-                    "bindings": [
-                        {
-                            "binding_name": "#mei.settings.editor.enabled",
-                            "binding_name_override": "#enabled"
-                        }
-                    ]
+                "icon": {
+                    "type": "image",
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        5,
+                        0
+                    ],
+                    "size": [
+                        10,
+                        10
+                    ],
+                    "layer": 4,
+                    "color": [
+                        0.88,
+                        0.89,
+                        0.93
+                    ],
+                    "texture": "$tab_icon"
                 }
             },
             {
-                "open_manager@settings_common.action_button": {
-                    "$button_text": "options.mei.editor.manager",
-                    "$pressed_button_name": "button.mei.settings.open_manager"
-                }
-            },
-            {
-                "editor_menu@settings_common.option_toggle": {
-                    "$option_label": "options.mei.editor.menu",
-                    "$option_enabled_binding_name": "#mei.settings.editor.enabled",
-                    "$toggle_name": "toggle.mei.settings.editor_menu",
-                    "$option_binding_name": "#mei.settings.editor_menu.state"
-                }
-            },
-            {
-                "share_group@settings_common.option_group_label": {
-                    "$text": "options.mei.editor.group.share",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "share_override@settings_common.option_toggle": {
-                    "$option_label": "options.mei.editor.override",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.share_override",
-                    "$option_binding_name": "#mei.settings.share_override.state"
-                }
-            },
-            {
-                "share_override_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.editor.override.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "editor_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.editor.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            }
-        ]
-    },
-    "general_section": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "anchor_from": "top_left",
-        "anchor_to": "top_left",
-        "bindings": [
-            {
-                "binding_type": "view",
-                "source_control_name": "mei_general_tab_toggle",
-                "source_property_name": "#toggle_state",
-                "target_property_name": "#visible"
-            }
-        ],
-        "controls": [
-            {
-                "degraded_tip@mei_settings.tips_label": {
-                    "$text": "options.mei.settings.degraded",
-                    "$text_color": [ 1, 0.33, 0.33 ],
-                    "$tips_bindings": [
-                        {
-                            "binding_name": "#mei.settings.degraded",
-                            "binding_name_override": "#visible"
-                        }
-                    ]
-                }
-            },
-            {
-                "layout_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.layout",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "row_items@mei_settings.slider_row": {
-                    "$option_label": "#mei.settings.row_items.label",
-                    "$slider_name": "#mei.settings.row_items.slider",
-                    "$slider_value_binding_name": "#mei.settings.row_items.value",
-                    "$slider_steps_binding_name": "#mei.settings.row_items.steps",
-                    "$slider_tts_text_value": "#mei.settings.row_items.label",
-                    "$label_bindings": [ { "binding_name": "#mei.settings.row_items.label" } ]
-                }
-            },
-            {
-                "row_items_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.row_items.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "side_ui_scale@mei_settings.slider_row": {
-                    "$option_label": "#mei.settings.side_ui_scale.label",
-                    "$slider_name": "#mei.settings.side_ui_scale.slider",
-                    "$slider_value_binding_name": "#mei.settings.side_ui_scale.value",
-                    "$slider_steps_binding_name": "#mei.settings.side_ui_scale.steps",
-                    "$slider_tts_text_value": "#mei.settings.side_ui_scale.label",
-                    "$label_bindings": [ { "binding_name": "#mei.settings.side_ui_scale.label" } ]
-                }
-            },
-            {
-                "side_ui_scale_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.side_ui_scale.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "adaptive_layout@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.adaptive",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.adaptive_layout",
-                    "$option_binding_name": "#mei.settings.adaptive_layout.state"
-                }
-            },
-            {
-                "adaptive_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.adaptive.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "screen_bounds@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.screen_bounds",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.screen_bounds",
-                    "$option_binding_name": "#mei.settings.screen_bounds.state"
-                }
-            },
-            {
-                "screen_bounds_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.screen_bounds.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "find_button@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.find_button",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.find_button",
-                    "$option_binding_name": "#mei.settings.find_button.state"
-                }
-            },
-            {
-                "find_button_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.find_button.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "history_visible@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.history_visible",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.history_visible",
-                    "$option_binding_name": "#mei.settings.history_visible.state"
-                }
-            },
-            {
-                "history_visible_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.history_visible.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "groups_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.groups",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "item_groups@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.item_groups",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.item_groups",
-                    "$option_binding_name": "#mei.settings.item_groups.state"
-                }
-            },
-            {
-                "item_groups_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.item_groups.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "group_stack@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.group_stack",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.group_stack",
-                    "$option_binding_name": "#mei.settings.group_stack.state"
-                }
-            },
-            {
-                "group_stack_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.group_stack.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "group_badge@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.group_badge",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.group_badge",
-                    "$option_binding_name": "#mei.settings.group_badge.state"
-                }
-            },
-            {
-                "group_badge_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.group_badge.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "search_full_group@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.search_full_group",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.search_full_group",
-                    "$option_binding_name": "#mei.settings.search_full_group.state"
-                }
-            },
-            {
-                "search_full_group_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.search_full_group.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "bookmarks_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.bookmarks",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "bookmarks_visible@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.bookmarks_visible",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.bookmarks_visible",
-                    "$option_binding_name": "#mei.settings.bookmarks_visible.state"
-                }
-            },
-            {
-                "bookmarks_visible_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.bookmarks_visible.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "bookmarks_world@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.bookmarks_world",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.bookmarks_world",
-                    "$option_binding_name": "#mei.settings.bookmarks_world.state"
-                }
-            },
-            {
-                "bookmarks_world_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.bookmarks_world.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "display_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.display",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "advanced_tooltip@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.advanced_tooltip",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.advanced_tooltip",
-                    "$option_binding_name": "#mei.settings.advanced_tooltip.state"
-                }
-            },
-            {
-                "advanced_tooltip_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.advanced_tooltip.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "touch_opposite@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.touch_opposite",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.touch_opposite",
-                    "$option_binding_name": "#mei.settings.touch_opposite.state"
-                }
-            },
-            {
-                "touch_opposite_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.touch_opposite.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "show_namespace@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.show_namespace",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.show_namespace",
-                    "$option_binding_name": "#mei.settings.show_namespace.state"
-                }
-            },
-            {
-                "show_namespace_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.show_namespace.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "show_item_id@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.show_item_id",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.show_item_id",
-                    "$option_binding_name": "#mei.settings.show_item_id.state"
-                }
-            },
-            {
-                "show_item_id_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.show_item_id.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "float_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.float",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "float_mode@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.float_mode",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.float_mode",
-                    "$option_binding_name": "#mei.settings.float_mode.state"
-                }
-            },
-            {
-                "float_mode_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.float_mode.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "float_threshold@mei_settings.slider_row": {
-                    "$option_label": "#mei.settings.float_threshold.label",
-                    "$slider_name": "#mei.settings.float_threshold.slider",
-                    "$slider_value_binding_name": "#mei.settings.float_threshold.value",
-                    "$slider_steps_binding_name": "#mei.settings.float_threshold.steps",
-                    "$slider_tts_text_value": "#mei.settings.float_threshold.label",
-                    "$label_bindings": [ { "binding_name": "#mei.settings.float_threshold.label" } ]
-                }
-            },
-            {
-                "float_threshold_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.float_threshold.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "float_quick_collapse@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.float_quick_collapse",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.float_quick_collapse",
-                    "$option_binding_name": "#mei.settings.float_quick_collapse.state"
-                }
-            },
-            {
-                "float_quick_collapse_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.float_quick_collapse.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "float_hud@mei_settings.slider_row": {
-                    "$option_label": "#mei.settings.float_hud.label",
-                    "$slider_name": "#mei.settings.float_hud.slider",
-                    "$slider_value_binding_name": "#mei.settings.float_hud.value",
-                    "$slider_steps_binding_name": "#mei.settings.float_hud.steps",
-                    "$slider_tts_text_value": "#mei.settings.float_hud.label",
-                    "$label_bindings": [ { "binding_name": "#mei.settings.float_hud.label" } ]
-                }
-            },
-            {
-                "float_hud_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.float_hud.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "float_compat@mei_settings.slider_row": {
-                    "$option_label": "#mei.settings.float_compat.label",
-                    "$slider_name": "#mei.settings.float_compat.slider",
-                    "$slider_value_binding_name": "#mei.settings.float_compat.value",
-                    "$slider_steps_binding_name": "#mei.settings.float_compat.steps",
-                    "$slider_tts_text_value": "#mei.settings.float_compat.label",
-                    "$label_bindings": [ { "binding_name": "#mei.settings.float_compat.label" } ]
-                }
-            },
-            {
-                "float_compat_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.float_compat.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "tree_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.tree",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "tree_preview@settings_common.option_toggle": {
-                    "$option_label": "options.mei.general.tree_preview",
-                    "$option_enabled_binding_name": "#mei.settings.enabled",
-                    "$toggle_name": "toggle.mei.settings.tree_preview",
-                    "$option_binding_name": "#mei.settings.tree_preview.state"
-                }
-            },
-            {
-                "tree_preview_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.general.tree_preview.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
-                }
-            },
-            {
-                "reset_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.reset",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "reset_all@settings_common.action_button": {
-                    "$button_text": "options.mei.general.reset_all",
-                    "$pressed_button_name": "button.mei.settings.reset_all"
+                "label": {
+                    "type": "label",
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        19,
+                        0
+                    ],
+                    "size": [
+                        "100% - 22px",
+                        10
+                    ],
+                    "layer": 4,
+                    "color": [
+                        0.92,
+                        0.93,
+                        0.96
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": true,
+                    "shadow": true,
+                    "text": "$tab_text",
+                    "text_alignment": "left"
                 }
             }
         ]
     },
-    "keys_section": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "anchor_from": "top_left",
-        "anchor_to": "top_left",
-        "bindings": [
-            {
-                "binding_type": "view",
-                "source_control_name": "mei_keys_tab_toggle",
-                "source_property_name": "#toggle_state",
-                "target_property_name": "#visible"
-            }
+    "bar_hit@common.button": {
+        "size": [
+            "100%",
+            "100%"
         ],
+        "layer": 4,
+        "$pressed_button_name": "button.mei.settings.unused",
         "controls": [
             {
-                "degraded_tip@mei_settings.tips_label": {
-                    "$text": "options.mei.settings.degraded",
-                    "$text_color": [ 1, 0.33, 0.33 ],
-                    "$tips_bindings": [
+                "default": {
+                    "type": "panel"
+                }
+            },
+            {
+                "hover": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "alpha": 0.08,
+                    "fill": true,
+                    "texture": "textures/ui/mei/white"
+                }
+            },
+            {
+                "pressed": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "alpha": 0.14,
+                    "fill": true,
+                    "texture": "textures/ui/mei/white"
+                }
+            }
+        ]
+    },
+    "setting_row": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+            4,
+            0
+        ],
+        "size": [
+            280,
+            20
+        ],
+        "layer": 2,
+        "visible": false,
+        "controls": [
+            {
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 0,
+                    "visible": false,
+                    "texture": "textures/ui/mei/flat/slot"
+                }
+            },
+            {
+                "line": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        1
+                    ],
+                    "size": [
+                        "100%",
+                        1
+                    ],
+                    "layer": 1,
+                    "alpha": 0.14,
+                    "visible": false,
+                    "fill": true,
+                    "texture": "textures/ui/mei/white"
+                }
+            },
+            {
+                "title": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        5,
+                        4
+                    ],
+                    "size": [
+                        "default",
+                        10
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.92,
+                        0.93,
+                        0.96
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": true,
+                    "text": "",
+                    "text_alignment": "left"
+                }
+            },
+            {
+                "hint": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        5,
+                        16
+                    ],
+                    "size": [
+                        "100% - 10px",
+                        20
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.6,
+                        0.62,
+                        0.68
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "visible": false,
+                    "text": "",
+                    "text_alignment": "left"
+                }
+            },
+            {
+                "toggle@MeiRecipeTree.flat_button": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "offset": [
+                        -4,
+                        3
+                    ],
+                    "$flat_size": [
+                        38,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "s_prev@MeiRecipeTree.flat_button": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        5,
+                        14
+                    ],
+                    "$flat_size": [
+                        14,
+                        12
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "s_bar": {
+                    "type": "panel",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        21,
+                        14
+                    ],
+                    "size": [
+                        160,
+                        12
+                    ],
+                    "layer": 3,
+                    "visible": false,
+                    "controls": [
                         {
-                            "binding_name": "#mei.settings.degraded",
-                            "binding_name_override": "#visible"
+                            "track": {
+                                "type": "image",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "size": [
+                                    "100%",
+                                    4
+                                ],
+                                "layer": 1,
+                                "alpha": 0.55,
+                                "fill": true,
+                                "texture": "textures/ui/mei/black"
+                            }
+                        },
+                        {
+                            "fill": {
+                                "type": "image",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "size": [
+                                    0,
+                                    4
+                                ],
+                                "layer": 2,
+                                "color": [
+                                    0.49,
+                                    0.77,
+                                    0.5
+                                ],
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "knob": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    0,
+                                    1
+                                ],
+                                "size": [
+                                    5,
+                                    10
+                                ],
+                                "layer": 3,
+                                "color": [
+                                    0.94,
+                                    0.95,
+                                    0.97
+                                ],
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "hit@mei_settings.bar_hit": {}
                         }
                     ]
                 }
             },
             {
-                "keys_hint@mei_settings.tips_label": {
-                    "$text": "options.mei.keys.hint",
-                    "$text_color": [ 0.5, 0.5, 0.5 ]
+                "s_next@MeiRecipeTree.flat_button": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "offset": [
+                        -4,
+                        14
+                    ],
+                    "$flat_size": [
+                        14,
+                        12
+                    ],
+                    "layer": 3,
+                    "visible": false
                 }
             },
             {
-                "item_group@settings_common.option_group_label": {
-                    "$text": "options.mei.keys.group.item",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "hotkey_source@mei_settings.key_row": {
-                    "$key_label": "key.mei.source",
-                    "$key_button": "button.mei.settings.hotkey_source",
-                    "$key_reset": "button.mei.settings.hotkey_source.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_source.text"
-                }
-            },
-            {
-                "hotkey_uses@mei_settings.key_row": {
-                    "$key_label": "key.mei.uses",
-                    "$key_button": "button.mei.settings.hotkey_uses",
-                    "$key_reset": "button.mei.settings.hotkey_uses.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_uses.text"
-                }
-            },
-            {
-                "hotkey_bookmark@mei_settings.key_row": {
-                    "$key_label": "key.mei.bookmark",
-                    "$key_button": "button.mei.settings.hotkey_bookmark",
-                    "$key_reset": "button.mei.settings.hotkey_bookmark.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_bookmark.text"
-                }
-            },
-            {
-                "hotkey_tree@mei_settings.key_row": {
-                    "$key_label": "key.mei.tree",
-                    "$key_button": "button.mei.settings.hotkey_tree",
-                    "$key_reset": "button.mei.settings.hotkey_tree.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_tree.text"
-                }
-            },
-            {
-                "hotkey_tooltip@mei_settings.key_row": {
-                    "$key_label": "key.mei.tooltip",
-                    "$key_button": "button.mei.settings.hotkey_tooltip",
-                    "$key_reset": "button.mei.settings.hotkey_tooltip.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_tooltip.text"
-                }
-            },
-            {
-                "hotkey_copy_name@mei_settings.key_row": {
-                    "$key_label": "key.mei.copy_name",
-                    "$key_button": "button.mei.settings.hotkey_copy_name",
-                    "$key_reset": "button.mei.settings.hotkey_copy_name.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_copy_name.text"
-                }
-            },
-            {
-                "hotkey_copy_id@mei_settings.key_row": {
-                    "$key_label": "key.mei.copy_id",
-                    "$key_button": "button.mei.settings.hotkey_copy_id",
-                    "$key_reset": "button.mei.settings.hotkey_copy_id.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_copy_id.text"
-                }
-            },
-            {
-                "hotkey_candidate_wheel@mei_settings.key_row": {
-                    "$key_label": "key.mei.candidate_wheel",
-                    "$key_button": "button.mei.settings.hotkey_candidate_wheel",
-                    "$key_reset": "button.mei.settings.hotkey_candidate_wheel.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_candidate_wheel.text"
-                }
-            },
-            {
-                "hotkey_candidate_prev@mei_settings.key_row": {
-                    "$key_label": "key.mei.candidate_prev",
-                    "$key_button": "button.mei.settings.hotkey_candidate_prev",
-                    "$key_reset": "button.mei.settings.hotkey_candidate_prev.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_candidate_prev.text"
-                }
-            },
-            {
-                "hotkey_candidate_next@mei_settings.key_row": {
-                    "$key_label": "key.mei.candidate_next",
-                    "$key_button": "button.mei.settings.hotkey_candidate_next",
-                    "$key_reset": "button.mei.settings.hotkey_candidate_next.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_candidate_next.text"
-                }
-            },
-            {
-                "bookmark_group@settings_common.option_group_label": {
-                    "$text": "options.mei.keys.group.bookmark",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "hotkey_open_bookmark@mei_settings.key_row": {
-                    "$key_label": "key.mei.open_bookmark",
-                    "$key_button": "button.mei.settings.hotkey_open_bookmark",
-                    "$key_reset": "button.mei.settings.hotkey_open_bookmark.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_open_bookmark.text"
-                }
-            },
-            {
-                "hotkey_remove@mei_settings.key_row": {
-                    "$key_label": "key.mei.remove",
-                    "$key_button": "button.mei.settings.hotkey_remove",
-                    "$key_reset": "button.mei.settings.hotkey_remove.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_remove.text"
-                }
-            },
-            {
-                "hotkey_remove_group@mei_settings.key_row": {
-                    "$key_label": "key.mei.remove_group",
-                    "$key_button": "button.mei.settings.hotkey_remove_group",
-                    "$key_reset": "button.mei.settings.hotkey_remove_group.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_remove_group.text"
-                }
-            },
-            {
-                "hotkey_count_up@mei_settings.key_row": {
-                    "$key_label": "key.mei.count_up",
-                    "$key_button": "button.mei.settings.hotkey_count_up",
-                    "$key_reset": "button.mei.settings.hotkey_count_up.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_count_up.text"
-                }
-            },
-            {
-                "hotkey_count_down@mei_settings.key_row": {
-                    "$key_label": "key.mei.count_down",
-                    "$key_button": "button.mei.settings.hotkey_count_down",
-                    "$key_reset": "button.mei.settings.hotkey_count_down.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_count_down.text"
-                }
-            },
-            {
-                "hotkey_count_wheel@mei_settings.key_row": {
-                    "$key_label": "key.mei.count_wheel",
-                    "$key_button": "button.mei.settings.hotkey_count_wheel",
-                    "$key_reset": "button.mei.settings.hotkey_count_wheel.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_count_wheel.text"
-                }
-            },
-            {
-                "hotkey_move_up@mei_settings.key_row": {
-                    "$key_label": "key.mei.move_up",
-                    "$key_button": "button.mei.settings.hotkey_move_up",
-                    "$key_reset": "button.mei.settings.hotkey_move_up.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_move_up.text"
-                }
-            },
-            {
-                "hotkey_move_down@mei_settings.key_row": {
-                    "$key_label": "key.mei.move_down",
-                    "$key_button": "button.mei.settings.hotkey_move_down",
-                    "$key_reset": "button.mei.settings.hotkey_move_down.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_move_down.text"
-                }
-            },
-            {
-                "hotkey_move_head@mei_settings.key_row": {
-                    "$key_label": "key.mei.move_head",
-                    "$key_button": "button.mei.settings.hotkey_move_head",
-                    "$key_reset": "button.mei.settings.hotkey_move_head.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_move_head.text"
-                }
-            },
-            {
-                "hotkey_join@mei_settings.key_row": {
-                    "$key_label": "key.mei.join",
-                    "$key_button": "button.mei.settings.hotkey_join",
-                    "$key_reset": "button.mei.settings.hotkey_join.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_join.text"
-                }
-            },
-            {
-                "hotkey_leave@mei_settings.key_row": {
-                    "$key_label": "key.mei.leave",
-                    "$key_button": "button.mei.settings.hotkey_leave",
-                    "$key_reset": "button.mei.settings.hotkey_leave.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_leave.text"
-                }
-            },
-            {
-                "hotkey_view@mei_settings.key_row": {
-                    "$key_label": "key.mei.view",
-                    "$key_button": "button.mei.settings.hotkey_view",
-                    "$key_reset": "button.mei.settings.hotkey_view.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_view.text"
-                }
-            },
-            {
-                "hotkey_fold@mei_settings.key_row": {
-                    "$key_label": "key.mei.fold",
-                    "$key_button": "button.mei.settings.hotkey_fold",
-                    "$key_reset": "button.mei.settings.hotkey_fold.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_fold.text"
-                }
-            },
-            {
-                "recipe_group@settings_common.option_group_label": {
-                    "$text": "options.mei.keys.group.recipe",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "hotkey_star_recipe@mei_settings.key_row": {
-                    "$key_label": "key.mei.star_recipe",
-                    "$key_button": "button.mei.settings.hotkey_star_recipe",
-                    "$key_reset": "button.mei.settings.hotkey_star_recipe.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_star_recipe.text"
-                }
-            },
-            {
-                "hotkey_tree_recipe@mei_settings.key_row": {
-                    "$key_label": "key.mei.tree_recipe",
-                    "$key_button": "button.mei.settings.hotkey_tree_recipe",
-                    "$key_reset": "button.mei.settings.hotkey_tree_recipe.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_tree_recipe.text"
-                }
-            },
-            {
-                "hotkey_back@mei_settings.key_row": {
-                    "$key_label": "key.mei.back",
-                    "$key_button": "button.mei.settings.hotkey_back",
-                    "$key_reset": "button.mei.settings.hotkey_back.reset",
-                    "$key_text_binding": "#mei.settings.hotkey_back.text"
-                }
-            },
-            {
-                "keys_reset_group@settings_common.option_group_label": {
-                    "$text": "options.mei.general.group.reset",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
-            },
-            {
-                "reset_hotkeys@settings_common.action_button": {
-                    "$button_text": "options.mei.keys.reset_all",
-                    "$pressed_button_name": "button.mei.settings.reset_hotkeys"
+                "action@MeiRecipeTree.flat_button": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        4,
+                        2
+                    ],
+                    "$flat_size": [
+                        180,
+                        18
+                    ],
+                    "layer": 3,
+                    "visible": false
                 }
             }
         ]
     },
     "key_row": {
-        "type": "stack_panel",
-        "orientation": "horizontal",
-        "size": [ "100%", 30 ],
-        "controls": [
-            {
-                "name_box": {
-                    "type": "image",
-                    "texture": "textures/ui/text_label_box",
-                    "size": [ "fill", "100% - 4px" ],
-                    "controls": [
-                        {
-                            "name": {
-                                "type": "label",
-                                "color": [ 1.0, 1.0, 1.0 ],
-                                "size": [ "100% - 4px", "default" ],
-                                "text_alignment": "center",
-                                "layer": 1,
-                                "text": "$key_label"
-                            }
-                        }
-                    ]
-                }
-            },
-            {
-                "bind@common_buttons.light_content_button": {
-                    "$pressed_button_name": "$key_button",
-                    "$button_content": "mei_settings.key_button_content",
-                    "size": [ "40% + 1px", "100% - 4px" ]
-                }
-            },
-            {
-                "reset@common_buttons.light_glyph_button": {
-                    "$pressed_button_name": "$key_reset",
-                    "$button_content": "mei_settings.key_reset_icon",
-                    "size": [ "15% + 1px", "100% - 4px" ]
-                }
-            }
-        ]
-    },
-    "key_button_content@common_buttons.button_content_panel": {
-        "controls": [
-            {
-                "label@common.new_button_label": {
-                    "text": "#mei_key_text",
-                    "bindings": [
-                        {
-                            "binding_name": "$key_text_binding",
-                            "binding_name_override": "#mei_key_text"
-                        }
-                    ]
-                }
-            }
-        ]
-    },
-    "key_reset_icon": {
-        "type": "image",
-        "layer": 2,
-        "size": [ 16, 16 ],
-        "texture": "textures/ui/undoArrow"
-    },
-    "about_section": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
+        "type": "panel",
         "anchor_from": "top_left",
         "anchor_to": "top_left",
-        "bindings": [
+        "offset": [
+            4,
+            0
+        ],
+        "size": [
+            280,
+            20
+        ],
+        "layer": 2,
+        "visible": false,
+        "controls": [
             {
-                "binding_type": "view",
-                "source_control_name": "mei_about_tab_toggle",
-                "source_property_name": "#toggle_state",
-                "target_property_name": "#visible"
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 0,
+                    "texture": "textures/ui/mei/flat/slot"
+                }
+            },
+            {
+                "title": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        5,
+                        4
+                    ],
+                    "size": [
+                        "default",
+                        10
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.92,
+                        0.93,
+                        0.96
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": true,
+                    "text": "",
+                    "text_alignment": "left"
+                }
+            },
+            {
+                "key_btn@MeiRecipeTree.flat_button": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "offset": [
+                        -20,
+                        3
+                    ],
+                    "$flat_size": [
+                        68,
+                        14
+                    ],
+                    "layer": 3
+                }
+            },
+            {
+                "key_reset@MeiRecipeTree.flat_icon_button": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "offset": [
+                        -4,
+                        3
+                    ],
+                    "$flat_icon": "textures/ui/mei/icons/back",
+                    "$flat_tip": "恢复默认",
+                    "layer": 3
+                }
             }
+        ]
+    },
+    "settings_scroll_content": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            300,
+            220
         ],
         "controls": [
             {
-                "info_group@settings_common.option_group_label": {
-                    "$text": "options.mei.about.group",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
+                "r0@mei_settings.setting_row": {}
             },
             {
-                "info_text@mei_settings.tips_label": {
-                    "$text": "#mei.settings.about",
-                    "$text_bindings": [ { "binding_name": "#mei.settings.about" } ],
-                    "$line_padding": 2.0
-                }
+                "r1@mei_settings.setting_row": {}
             },
             {
-                "license_group@settings_common.option_group_label": {
-                    "$text": "options.mei.about.group.license",
-                    "$main_header_text_color": [ 0.67, 0.67, 0.75 ]
-                }
+                "r2@mei_settings.setting_row": {}
             },
             {
-                "license_01@mei_settings.tips_label": {
-                    "$text": "GNU LESSER GENERAL PUBLIC LICENSE Version 3, 29 June 2007"
-                }
+                "r3@mei_settings.setting_row": {}
             },
             {
-                "license_02@mei_settings.tips_label": {
-                    "$text": "Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/> Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed."
-                }
+                "r4@mei_settings.setting_row": {}
             },
             {
-                "license_03@mei_settings.tips_label": {
-                    "$text": "This version of the GNU Lesser General Public License incorporates the terms and conditions of version 3 of the GNU General Public License, supplemented by the additional permissions listed below."
-                }
+                "r5@mei_settings.setting_row": {}
             },
             {
-                "license_04@mei_settings.tips_label": {
-                    "$text": "0. Additional Definitions."
-                }
+                "r6@mei_settings.setting_row": {}
             },
             {
-                "license_05@mei_settings.tips_label": {
-                    "$text": "As used herein, \"this License\" refers to version 3 of the GNU Lesser General Public License, and the \"GNU GPL\" refers to version 3 of the GNU General Public License."
-                }
+                "r7@mei_settings.setting_row": {}
             },
             {
-                "license_06@mei_settings.tips_label": {
-                    "$text": "\"The Library\" refers to a covered work governed by this License, other than an Application or a Combined Work as defined below."
-                }
+                "r8@mei_settings.setting_row": {}
             },
             {
-                "license_07@mei_settings.tips_label": {
-                    "$text": "An \"Application\" is any work that makes use of an interface provided by the Library, but which is not otherwise based on the Library. Defining a subclass of a class defined by the Library is deemed a mode of using an interface provided by the Library."
-                }
+                "r9@mei_settings.setting_row": {}
             },
             {
-                "license_08@mei_settings.tips_label": {
-                    "$text": "A \"Combined Work\" is a work produced by combining or linking an Application with the Library.  The particular version of the Library with which the Combined Work was made is also called the \"Linked Version\"."
-                }
+                "r10@mei_settings.setting_row": {}
             },
             {
-                "license_09@mei_settings.tips_label": {
-                    "$text": "The \"Minimal Corresponding Source\" for a Combined Work means the Corresponding Source for the Combined Work, excluding any source code for portions of the Combined Work that, considered in isolation, are based on the Application, and not on the Linked Version."
-                }
+                "r11@mei_settings.setting_row": {}
             },
             {
-                "license_10@mei_settings.tips_label": {
-                    "$text": "The \"Corresponding Application Code\" for a Combined Work means the object code and/or source code for the Application, including any data and utility programs needed for reproducing the Combined Work from the Application, but excluding the System Libraries of the Combined Work."
-                }
+                "r12@mei_settings.setting_row": {}
             },
             {
-                "license_11@mei_settings.tips_label": {
-                    "$text": "1. Exception to Section 3 of the GNU GPL."
-                }
+                "r13@mei_settings.setting_row": {}
             },
             {
-                "license_12@mei_settings.tips_label": {
-                    "$text": "You may convey a covered work under sections 3 and 4 of this License without being bound by section 3 of the GNU GPL."
-                }
+                "r14@mei_settings.setting_row": {}
             },
             {
-                "license_13@mei_settings.tips_label": {
-                    "$text": "2. Conveying Modified Versions."
-                }
+                "r15@mei_settings.setting_row": {}
             },
             {
-                "license_14@mei_settings.tips_label": {
-                    "$text": "If you modify a copy of the Library, and, in your modifications, a facility refers to a function or data to be supplied by an Application that uses the facility (other than as an argument passed when the facility is invoked), then you may convey a copy of the modified version:"
-                }
+                "k0@mei_settings.key_row": {}
             },
             {
-                "license_15@mei_settings.tips_label": {
-                    "$text": "a) under this License, provided that you make a good faith effort to ensure that, in the event an Application does not supply the function or data, the facility still operates, and performs whatever part of its purpose remains meaningful, or"
-                }
+                "k1@mei_settings.key_row": {}
             },
             {
-                "license_16@mei_settings.tips_label": {
-                    "$text": "b) under the GNU GPL, with none of the additional permissions of this License applicable to that copy."
-                }
+                "k2@mei_settings.key_row": {}
             },
             {
-                "license_17@mei_settings.tips_label": {
-                    "$text": "3. Object Code Incorporating Material from Library Header Files."
-                }
+                "k3@mei_settings.key_row": {}
             },
             {
-                "license_18@mei_settings.tips_label": {
-                    "$text": "The object code form of an Application may incorporate material from a header file that is part of the Library.  You may convey such object code under terms of your choice, provided that, if the incorporated material is not limited to numerical parameters, data structure layouts and accessors, or small macros, inline functions and templates (ten or fewer lines in length), you do both of the following:"
-                }
+                "k4@mei_settings.key_row": {}
             },
             {
-                "license_19@mei_settings.tips_label": {
-                    "$text": "a) Give prominent notice with each copy of the object code that the Library is used in it and that the Library and its use are covered by this License."
-                }
+                "k5@mei_settings.key_row": {}
             },
             {
-                "license_20@mei_settings.tips_label": {
-                    "$text": "b) Accompany the object code with a copy of the GNU GPL and this license document."
-                }
+                "k6@mei_settings.key_row": {}
             },
             {
-                "license_21@mei_settings.tips_label": {
-                    "$text": "4. Combined Works."
-                }
+                "k7@mei_settings.key_row": {}
             },
             {
-                "license_22@mei_settings.tips_label": {
-                    "$text": "You may convey a Combined Work under terms of your choice that, taken together, effectively do not restrict modification of the portions of the Library contained in the Combined Work and reverse engineering for debugging such modifications, if you also do each of the following:"
-                }
+                "k8@mei_settings.key_row": {}
             },
             {
-                "license_23@mei_settings.tips_label": {
-                    "$text": "a) Give prominent notice with each copy of the Combined Work that the Library is used in it and that the Library and its use are covered by this License."
-                }
+                "k9@mei_settings.key_row": {}
             },
             {
-                "license_24@mei_settings.tips_label": {
-                    "$text": "b) Accompany the Combined Work with a copy of the GNU GPL and this license document."
-                }
+                "k10@mei_settings.key_row": {}
             },
             {
-                "license_25@mei_settings.tips_label": {
-                    "$text": "c) For a Combined Work that displays copyright notices during execution, include the copyright notice for the Library among these notices, as well as a reference directing the user to the copies of the GNU GPL and this license document."
-                }
+                "k11@mei_settings.key_row": {}
             },
             {
-                "license_26@mei_settings.tips_label": {
-                    "$text": "d) Do one of the following:"
-                }
+                "k12@mei_settings.key_row": {}
             },
             {
-                "license_27@mei_settings.tips_label": {
-                    "$text": "0) Convey the Minimal Corresponding Source under the terms of this License, and the Corresponding Application Code in a form suitable for, and under terms that permit, the user to recombine or relink the Application with a modified version of the Linked Version to produce a modified Combined Work, in the manner specified by section 6 of the GNU GPL for conveying Corresponding Source."
-                }
+                "k13@mei_settings.key_row": {}
             },
             {
-                "license_28@mei_settings.tips_label": {
-                    "$text": "1) Use a suitable shared library mechanism for linking with the Library.  A suitable mechanism is one that (a) uses at run time a copy of the Library already present on the user's computer system, and (b) will operate properly with a modified version of the Library that is interface-compatible with the Linked Version."
-                }
+                "k14@mei_settings.key_row": {}
             },
             {
-                "license_29@mei_settings.tips_label": {
-                    "$text": "e) Provide Installation Information, but only if you would otherwise be required to provide such information under section 6 of the GNU GPL, and only to the extent that such information is necessary to install and execute a modified version of the Combined Work produced by recombining or relinking the Application with a modified version of the Linked Version. (If you use option 4d0, the Installation Information must accompany the Minimal Corresponding Source and Corresponding Application Code. If you use option 4d1, you must provide the Installation Information in the manner specified by section 6 of the GNU GPL for conveying Corresponding Source.)"
-                }
+                "k15@mei_settings.key_row": {}
             },
             {
-                "license_30@mei_settings.tips_label": {
-                    "$text": "5. Combined Libraries."
-                }
+                "k16@mei_settings.key_row": {}
             },
             {
-                "license_31@mei_settings.tips_label": {
-                    "$text": "You may place library facilities that are a work based on the Library side by side in a single library together with other library facilities that are not Applications and are not covered by this License, and convey such a combined library under terms of your choice, if you do both of the following:"
-                }
+                "k17@mei_settings.key_row": {}
             },
             {
-                "license_32@mei_settings.tips_label": {
-                    "$text": "a) Accompany the combined library with a copy of the same work based on the Library, uncombined with any other library facilities, conveyed under the terms of this License."
-                }
+                "k18@mei_settings.key_row": {}
             },
             {
-                "license_33@mei_settings.tips_label": {
-                    "$text": "b) Give prominent notice with the combined library that part of it is a work based on the Library, and explaining where to find the accompanying uncombined form of the same work."
-                }
+                "k19@mei_settings.key_row": {}
             },
             {
-                "license_34@mei_settings.tips_label": {
-                    "$text": "6. Revised Versions of the GNU Lesser General Public License."
-                }
+                "k20@mei_settings.key_row": {}
             },
             {
-                "license_35@mei_settings.tips_label": {
-                    "$text": "The Free Software Foundation may publish revised and/or new versions of the GNU Lesser General Public License from time to time. Such new versions will be similar in spirit to the present version, but may differ in detail to address new problems or concerns."
-                }
+                "k21@mei_settings.key_row": {}
             },
             {
-                "license_36@mei_settings.tips_label": {
-                    "$text": "Each version is given a distinguishing version number. If the Library as you received it specifies that a certain numbered version of the GNU Lesser General Public License \"or any later version\" applies to it, you have the option of following the terms and conditions either of that published version or of any later version published by the Free Software Foundation. If the Library as you received it does not specify a version number of the GNU Lesser General Public License, you may choose any version of the GNU Lesser General Public License ever published by the Free Software Foundation."
-                }
+                "k22@mei_settings.key_row": {}
             },
             {
-                "license_37@mei_settings.tips_label": {
-                    "$text": "If the Library as you received it specifies that a proxy can decide whether future versions of the GNU Lesser General Public License shall apply, that proxy's public statement of acceptance of any version is permanent authorization for you to choose that version for the Library."
+                "k23@mei_settings.key_row": {}
+            },
+            {
+                "k24@mei_settings.key_row": {}
+            },
+            {
+                "k25@mei_settings.key_row": {}
+            },
+            {
+                "k26@mei_settings.key_row": {}
+            },
+            {
+                "k27@mei_settings.key_row": {}
+            },
+            {
+                "about_body": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        8,
+                        0
+                    ],
+                    "size": [
+                        280,
+                        100
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.6,
+                        0.62,
+                        0.68
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "visible": false,
+                    "text": "",
+                    "text_alignment": "left"
                 }
             }
         ]
     },
-    "slider_row@settings_common.option_slider": {
-        "$option_enabled_binding_name": "#mei.settings.enabled"
+    "settings_scroll@common.scrolling_panel": {
+        "$scroll_size": [
+            2,
+            "100%"
+        ],
+        "$scroll_size_touch": [
+            2,
+            "100%"
+        ],
+        "$scroll_bar_left_padding_size": [
+            2,
+            0
+        ],
+        "$scroll_bar_right_padding_size": [
+            0,
+            0
+        ],
+        "$scroll_bar_left_padding_size_touch": [
+            2,
+            0
+        ],
+        "$scroll_bar_right_padding_size_touch": [
+            0,
+            0
+        ],
+        "$scroll_box_mouse_image_control": "mei_common.flat_scroll_box",
+        "$scroll_box_touch_image_control": "mei_common.flat_scroll_box",
+        "$scroll_track_image_control": "mei_common.flat_scroll_track",
+        "$scrolling_content": "mei_settings.settings_scroll_content",
+        "$scrolling_pane_size": [
+            "100%",
+            "100%"
+        ],
+        "$scrolling_pane_size_touch": [
+            "100%",
+            "100%"
+        ],
+        "$show_background": false,
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+            2,
+            2
+        ],
+        "size": [
+            "100% - 4px",
+            "100% - 4px"
+        ],
+        "layer": 2
     },
-    "tips_label": {
-        "type": "stack_panel",
-        "size": [ "100%", "100%c" ],
-        "$text|default": "",
-        "$text_color|default": "$main_header_text_color",
-        "$text_bindings|default": [ ],
-        "$tips_bindings|default": [ ],
-        "$line_padding|default": 0.0,
-        "bindings": "$tips_bindings",
+    "settings_root": {
+        "type": "panel",
+        "size": [
+            "100%",
+            "100%"
+        ],
         "controls": [
             {
-                "text": {
-                    "type": "label",
-                    "text": "$text",
-                    "color": "$text_color",
-                    "max_size": [ "100%", "default" ],
-                    "bindings": "$text_bindings",
-                    "line_padding": "$line_padding"
-                }
-            },
-            {
-                "spacer": {
-                    "type": "panel",
-                    "size": [ 0, 4 ]
+                "window": {
+                    "type": "image",
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "size": [
+                        460,
+                        260
+                    ],
+                    "layer": 1,
+                    "texture": "textures/ui/mei/flat/panel",
+                    "controls": [
+                        {
+                            "top": {
+                                "type": "panel",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    4,
+                                    4
+                                ],
+                                "size": [
+                                    "100% - 8px",
+                                    20
+                                ],
+                                "layer": 4,
+                                "controls": [
+                                    {
+                                        "icon": {
+                                            "type": "image",
+                                            "anchor_from": "left_middle",
+                                            "anchor_to": "left_middle",
+                                            "offset": [
+                                                3,
+                                                0
+                                            ],
+                                            "size": [
+                                                11,
+                                                11
+                                            ],
+                                            "color": [
+                                                0.49,
+                                                0.77,
+                                                0.5
+                                            ],
+                                            "texture": "textures/ui/mei/icons/setting"
+                                        }
+                                    },
+                                    {
+                                        "title": {
+                                            "type": "label",
+                                            "anchor_from": "left_middle",
+                                            "anchor_to": "left_middle",
+                                            "offset": [
+                                                18,
+                                                1
+                                            ],
+                                            "size": [
+                                                "default",
+                                                10
+                                            ],
+                                            "color": [
+                                                0.92,
+                                                0.93,
+                                                0.96
+                                            ],
+                                            "enable_profanity_filter": false,
+                                            "font_type": "default",
+                                            "localize": true,
+                                            "shadow": true,
+                                            "text": "options.mei.group"
+                                        }
+                                    },
+                                    {
+                                        "close_button@MeiRecipeTree.flat_icon_button": {
+                                            "anchor_from": "top_right",
+                                            "anchor_to": "top_right",
+                                            "offset": [
+                                                0,
+                                                3
+                                            ],
+                                            "$flat_icon": "textures/ui/mei/icons/cross",
+                                            "$flat_tip": "关闭",
+                                            "$flat_tip_from": "bottom_right",
+                                            "$flat_tip_to": "top_right",
+                                            "$pressed_button_name": "button.mei.settings.close_button"
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "top_line": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    4,
+                                    24
+                                ],
+                                "size": [
+                                    "100% - 8px",
+                                    1
+                                ],
+                                "layer": 3,
+                                "alpha": 0.14,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "left": {
+                                "type": "panel",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    4,
+                                    26
+                                ],
+                                "size": [
+                                    100,
+                                    230
+                                ],
+                                "layer": 3,
+                                "controls": [
+                                    {
+                                        "bg": {
+                                            "type": "image",
+                                            "size": [
+                                                "100%",
+                                                "100%"
+                                            ],
+                                            "layer": 0,
+                                            "texture": "textures/ui/mei/flat/inset"
+                                        }
+                                    },
+                                    {
+                                        "tab_layout@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                4
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/setting",
+                                            "$tab_text": "options.mei.layout.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.layout"
+                                        }
+                                    },
+                                    {
+                                        "tab_display@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                25
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/source",
+                                            "$tab_text": "options.mei.display.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.display"
+                                        }
+                                    },
+                                    {
+                                        "tab_float@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                46
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/mode",
+                                            "$tab_text": "options.mei.float.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.float"
+                                        }
+                                    },
+                                    {
+                                        "tab_editor@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                67
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/edit",
+                                            "$tab_text": "options.mei.editor.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.editor"
+                                        }
+                                    },
+                                    {
+                                        "tab_keys@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                88
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/find_slot",
+                                            "$tab_text": "options.mei.keys.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.keys"
+                                        }
+                                    },
+                                    {
+                                        "tab_about@mei_settings.nav_tab_button": {
+                                            "offset": [
+                                                4,
+                                                109
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/question",
+                                            "$tab_text": "options.mei.about.tab",
+                                            "$pressed_button_name": "button.mei.settings.tab.about"
+                                        }
+                                    },
+                                    {
+                                        "quick_line": {
+                                            "type": "image",
+                                            "anchor_from": "bottom_left",
+                                            "anchor_to": "bottom_left",
+                                            "offset": [
+                                                4,
+                                                -34
+                                            ],
+                                            "size": [
+                                                "100% - 8px",
+                                                1
+                                            ],
+                                            "layer": 2,
+                                            "alpha": 0.14,
+                                            "fill": true,
+                                            "texture": "textures/ui/mei/white"
+                                        }
+                                    },
+                                    {
+                                        "quick_title": {
+                                            "type": "label",
+                                            "anchor_from": "bottom_left",
+                                            "anchor_to": "bottom_left",
+                                            "offset": [
+                                                5,
+                                                -24
+                                            ],
+                                            "size": [
+                                                "100% - 10px",
+                                                10
+                                            ],
+                                            "layer": 2,
+                                            "color": [
+                                                0.6,
+                                                0.62,
+                                                0.68
+                                            ],
+                                            "enable_profanity_filter": false,
+                                            "font_type": "default",
+                                            "localize": true,
+                                            "shadow": false,
+                                            "text": "options.mei.quick.title"
+                                        }
+                                    },
+                                    {
+                                        "quick_recipes@mei_settings.nav_tab_button": {
+                                            "anchor_from": "bottom_left",
+                                            "anchor_to": "bottom_left",
+                                            "offset": [
+                                                4,
+                                                -4
+                                            ],
+                                            "size": [
+                                                "100% - 8px",
+                                                16
+                                            ],
+                                            "$tab_icon": "textures/ui/mei/icons/group",
+                                            "$tab_text": "options.mei.editor.tab",
+                                            "$pressed_button_name": "button.mei.settings.quick_recipes"
+                                        }
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "right": {
+                                "type": "panel",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    108,
+                                    26
+                                ],
+                                "size": [
+                                    348,
+                                    230
+                                ],
+                                "layer": 3,
+                                "controls": [
+                                    {
+                                        "bg": {
+                                            "type": "image",
+                                            "size": [
+                                                "100%",
+                                                "100%"
+                                            ],
+                                            "layer": 0,
+                                            "texture": "textures/ui/mei/flat/inset"
+                                        }
+                                    },
+                                    {
+                                        "scroll@mei_settings.settings_scroll": {}
+                                    }
+                                ]
+                            }
+                        }
+                    ]
                 }
             }
         ]

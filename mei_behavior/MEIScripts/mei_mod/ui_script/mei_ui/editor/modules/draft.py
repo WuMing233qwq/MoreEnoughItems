@@ -24,7 +24,8 @@ import copy
 from collections import OrderedDict
 
 from MEIScripts.mei_mod.state.user_recipes import (
-    DEFAULT_HEIGHT, DEFAULT_WIDTH, HEIGHT_RANGE, ROLES, WIDTH_RANGE, clamp_size, holder_index,
+    DEFAULT_HEIGHT, DEFAULT_WIDTH, HEIGHT_RANGE, MAX_VARS, ROLES, VAR_LABEL_LENGTH, VAR_VALUE_LENGTH, WIDTH_RANGE,
+    clamp_size, holder_index, normalize_hidden, normalize_vars_def, slot_key,
 )
 
 FIT_PAD = 2
@@ -67,11 +68,12 @@ def preset(name):  # type: (str) -> tuple
 
 def new_page(name=DEFAULT_PRESET):  # type: (str) -> dict
     width, height, blocks = preset(name)
-    return {"id": None, "name": u"", "stations": [], "icon": None, "w": width, "h": height, "fields": [], "blocks": blocks}
+    return {"id": None, "name": u"", "stations": [], "icon": None, "w": width, "h": height, "fields": [], "vars": [],
+            "blocks": blocks}
 
 
 def new_recipe(page_id):  # type: (str) -> dict
-    return {"id": None, "page": page_id, "in": [], "out": [], "cat": [], "f": {}, "note": u""}
+    return {"id": None, "page": page_id, "in": [], "out": [], "cat": [], "f": {}, "note": u"", "vars": {}, "hidden": []}
 
 
 def area(page):  # type: (dict) -> tuple
@@ -228,6 +230,101 @@ def next_empty(blocks, recipe, index, holds):  # type: (list, dict, int, callabl
 def entries_of(recipe, make):  # type: (dict, callable) -> dict
     """ 画工作区用：{角色: [make(格) 或 None]} """
     return dict((role, [make(entry) if entry else None for entry in (recipe or {}).get(role) or ()]) for role in ROLES)
+
+
+# 隐藏格与页面变量
+# ======================================================================================================================
+def is_hidden(recipe, role, number):  # type: (dict, str, int) -> bool
+    return slot_key(role, number) in ((recipe or {}).get("hidden") or ())
+
+
+def set_hidden(recipe, role, number, on):  # type: (dict, str, int, bool) -> bool
+    key = slot_key(role, number)
+    hidden = list((recipe or {}).get("hidden") or ())
+    present = key in hidden
+    if bool(on) == present:
+        return False
+    if on:
+        hidden.append(key)
+    else:
+        hidden.remove(key)
+    recipe["hidden"] = normalize_hidden(hidden)
+    return True
+
+
+def toggle_hidden(recipe, role, number):  # type: (dict, str, int) -> bool
+    """ 切换这一格的隐藏状态；返回切换后是否隐藏 """
+    after = not is_hidden(recipe, role, number)
+    set_hidden(recipe, role, number, after)
+    return after
+
+
+def hide_empty_slots(blocks, recipe, holds):  # type: (list, dict, callable) -> int
+    """ 一键隐藏当前配方里所有空格子；返回本次隐藏的格子总数 """
+    hidden = []
+    for _block_index, role, number in holder_index(blocks, holds):
+        if cell(recipe, role, number) is None:
+            hidden.append(slot_key(role, number))
+    recipe["hidden"] = normalize_hidden(hidden)
+    return len(recipe["hidden"])
+
+
+def show_all_slots(recipe):  # type: (dict) -> int
+    """ 取消所有格子的隐藏；返回恢复显示的格子数 """
+    before = len((recipe or {}).get("hidden") or ())
+    recipe["hidden"] = []
+    return before
+
+
+def next_var_key(page):  # type: (dict) -> str
+    """ 自动生成一个不冲突的变量键名（var1 / var2 / ...）"""
+    used = set(item.get("k") for item in ((page or {}).get("vars") or ()) if isinstance(item, dict))
+    index = 1
+    while "var{}".format(index) in used:
+        index += 1
+    return "var{}".format(index)
+
+
+def add_var(page, key=None, label=None, default=u""):  # type: (dict, str, any, any) -> dict or None
+    """ 给页面新增一个变量（上限 MAX_VARS，重名不加）；返回新变量 dict 或 None """
+    current = normalize_vars_def((page or {}).get("vars"))
+    if len(current) >= MAX_VARS:
+        return None
+    key = key or next_var_key(page)
+    added = normalize_vars_def(current + [{"k": key, "label": label or key, "def": default or u""}])
+    if len(added) == len(current):
+        return None
+    page["vars"] = added
+    return added[-1]
+
+
+def remove_var(page, key):  # type: (dict, str) -> bool
+    current = list((page or {}).get("vars") or ())
+    kept = [item for item in current if isinstance(item, dict) and item.get("k") != key]
+    if len(kept) == len(current):
+        return False
+    page["vars"] = kept
+    return True
+
+
+def update_var(page, key, label=None, default=None):  # type: (dict, str, any, any) -> bool
+    for item in (page or {}).get("vars") or ():
+        if isinstance(item, dict) and item.get("k") == key:
+            changed = False
+            if label is not None:
+                text = label if isinstance(label, unicode) else str(label).decode("utf-8", "replace")
+                new_label = text.strip()[:VAR_LABEL_LENGTH] or key.decode("ascii")
+                if item.get("label") != new_label:
+                    item["label"] = new_label
+                    changed = True
+            if default is not None:
+                text = default if isinstance(default, unicode) else str(default).decode("utf-8", "replace")
+                new_def = text.strip()[:VAR_VALUE_LENGTH]
+                if item.get("def") != new_def:
+                    item["def"] = new_def
+                    changed = True
+            return changed
+    return False
 
 
 # 检查

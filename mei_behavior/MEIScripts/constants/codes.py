@@ -36,6 +36,7 @@ class PathConst(object):
     RecipeTreeScreenClsPath = "MEIScripts.mei_mod.ui_script.mei_ui.recipe_tree.screen.RecipeTreeScreen"  # 配方树（PushScreen）
     EditorScreenClsPath = "MEIScripts.mei_mod.ui_script.mei_ui.editor.screen.EditorScreen"  # MEI 编辑器（PushScreen）
     ManagerScreenClsPath = "MEIScripts.mei_mod.ui_script.mei_ui.manager.screen.ManagerScreen"  # 自定义配方管理器（PushScreen）
+    SettingsScreenClsPath = "MEIScripts.mei_mod.ui_script.settings.screen.SettingsScreen"  # MEI 独立设置中心（PushScreen）
 
 class QueryConst(object):
     # 配方查询方向, 即 RecipeManager.QueryRecipe(query_by=...) 的取值.

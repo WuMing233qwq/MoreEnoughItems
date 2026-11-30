@@ -190,6 +190,24 @@
                                             ],
                                             "controls": [
                                                 {
+                                                    "tab_manage@MeiRecipeTree.flat_button": {
+                                                        "$flat_size": [
+                                                            28,
+                                                            14
+                                                        ],
+                                                        "$pressed_button_name": "button.mei.editor.tab_manage"
+                                                    }
+                                                },
+                                                {
+                                                    "gm": {
+                                                        "type": "panel",
+                                                        "size": [
+                                                            2,
+                                                            14
+                                                        ]
+                                                    }
+                                                },
+                                                {
                                                     "tab_ui@MeiRecipeTree.flat_button": {
                                                         "$flat_size": [
                                                             28,
@@ -220,7 +238,7 @@
                                                     "g1": {
                                                         "type": "panel",
                                                         "size": [
-                                                            8,
+                                                            3,
                                                             14
                                                         ]
                                                     }
@@ -235,36 +253,12 @@
                                                     }
                                                 },
                                                 {
-                                                    "page_slot": {
-                                                        "type": "panel",
-                                                        "size": [
-                                                            64,
+                                                    "page_pick@MeiRecipeTree.flat_button": {
+                                                        "$flat_size": [
+                                                            58,
                                                             14
                                                         ],
-                                                        "controls": [
-                                                            {
-                                                                "name": {
-                                                                    "type": "label",
-                                                                    "anchor_from": "center",
-                                                                    "anchor_to": "center",
-                                                                    "size": [
-                                                                        "default",
-                                                                        10
-                                                                    ],
-                                                                    "layer": 3,
-                                                                    "color": [
-                                                                        0.86,
-                                                                        0.87,
-                                                                        0.9
-                                                                    ],
-                                                                    "enable_profanity_filter": false,
-                                                                    "font_type": "default",
-                                                                    "localize": false,
-                                                                    "shadow": false,
-                                                                    "text": ""
-                                                                }
-                                                            }
-                                                        ]
+                                                        "$pressed_button_name": "button.mei.editor.page_pick"
                                                     }
                                                 },
                                                 {
@@ -288,7 +282,7 @@
                                                 {
                                                     "page_new@MeiRecipeTree.flat_icon_button": {
                                                         "$flat_icon": "textures/ui/mei/icons/plus",
-                                                        "$flat_tip": "新页面（工作台的排版）",
+                                                        "$flat_tip": "从预设模板新建页面",
                                                         "$flat_tip_from": "bottom_left",
                                                         "$flat_tip_to": "top_left",
                                                         "$pressed_button_name": "button.mei.editor.page_new"
@@ -315,7 +309,7 @@
                                                 {
                                                     "preview@MeiRecipeTree.flat_button": {
                                                         "$flat_size": [
-                                                            28,
+                                                            34,
                                                             14
                                                         ],
                                                         "$pressed_button_name": "button.mei.editor.preview"
@@ -333,7 +327,7 @@
                                                 {
                                                     "save@MeiRecipeTree.flat_button": {
                                                         "$flat_size": [
-                                                            28,
+                                                            44,
                                                             14
                                                         ],
                                                         "$pressed_button_name": "button.mei.editor.save"
@@ -343,7 +337,7 @@
                                                     "g1": {
                                                         "type": "panel",
                                                         "size": [
-                                                            8,
+                                                            4,
                                                             14
                                                         ]
                                                     }
@@ -373,24 +367,6 @@
                                                         "$flat_tip_from": "bottom_right",
                                                         "$flat_tip_to": "top_right",
                                                         "$pressed_button_name": "button.mei.editor.items"
-                                                    }
-                                                },
-                                                {
-                                                    "g3": {
-                                                        "type": "panel",
-                                                        "size": [
-                                                            2,
-                                                            14
-                                                        ]
-                                                    }
-                                                },
-                                                {
-                                                    "manager@MeiRecipeTree.flat_icon_button": {
-                                                        "$flat_icon": "textures/ui/mei/icons/group",
-                                                        "$flat_tip": "自定义配方管理器",
-                                                        "$flat_tip_from": "bottom_right",
-                                                        "$flat_tip_to": "top_right",
-                                                        "$pressed_button_name": "button.mei.editor.manager"
                                                     }
                                                 },
                                                 {
@@ -492,6 +468,24 @@
                                         "l15@MeiEditor.form_label": {}
                                     },
                                     {
+                                        "l16@MeiEditor.form_label": {}
+                                    },
+                                    {
+                                        "l17@MeiEditor.form_label": {}
+                                    },
+                                    {
+                                        "l18@MeiEditor.form_label": {}
+                                    },
+                                    {
+                                        "l19@MeiEditor.form_label": {}
+                                    },
+                                    {
+                                        "l20@MeiEditor.form_label": {}
+                                    },
+                                    {
+                                        "l21@MeiEditor.form_label": {}
+                                    },
+                                    {
                                         "v0@MeiEditor.form_value": {}
                                     },
                                     {
@@ -538,6 +532,24 @@
                                     },
                                     {
                                         "v15@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v16@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v17@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v18@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v19@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v20@MeiEditor.form_value": {}
+                                    },
+                                    {
+                                        "v21@MeiEditor.form_value": {}
                                     },
                                     {
                                         "b0@MeiEditor.form_button": {}
@@ -660,6 +672,18 @@
                                         "b39@MeiEditor.form_button": {}
                                     },
                                     {
+                                        "b40@MeiEditor.form_button": {}
+                                    },
+                                    {
+                                        "b41@MeiEditor.form_button": {}
+                                    },
+                                    {
+                                        "b42@MeiEditor.form_button": {}
+                                    },
+                                    {
+                                        "b43@MeiEditor.form_button": {}
+                                    },
+                                    {
                                         "i0@MeiEditor.form_icon": {}
                                     },
                                     {
@@ -696,39 +720,67 @@
                                         "i11@MeiEditor.form_icon": {}
                                     },
                                     {
+                                        "i12@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i13@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i14@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i15@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i16@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i17@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i18@MeiEditor.form_icon": {}
+                                    },
+                                    {
+                                        "i19@MeiEditor.form_icon": {}
+                                    },
+                                    {
                                         "e0@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e0",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e0_content"
+                                            "$text_box_name": "mei.editor.e0"
                                         }
                                     },
                                     {
                                         "e1@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e1",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e1_content"
+                                            "$text_box_name": "mei.editor.e1"
                                         }
                                     },
                                     {
                                         "e2@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e2",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e2_content"
+                                            "$text_box_name": "mei.editor.e2"
                                         }
                                     },
                                     {
                                         "e3@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e3",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e3_content"
+                                            "$text_box_name": "mei.editor.e3"
                                         }
                                     },
                                     {
                                         "e4@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e4",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e4_content"
+                                            "$text_box_name": "mei.editor.e4"
                                         }
                                     },
                                     {
                                         "e5@MeiEditor.form_edit": {
-                                            "$text_box_name": "%MeiEditor.e5",
-                                            "$text_edit_box_content_binding_name": "#MeiEditor.e5_content"
+                                            "$text_box_name": "mei.editor.e5"
+                                        }
+                                    },
+                                    {
+                                        "e6@MeiEditor.form_edit": {
+                                            "$text_box_name": "mei.editor.e6"
+                                        }
+                                    },
+                                    {
+                                        "e7@MeiEditor.form_edit": {
+                                            "$text_box_name": "mei.editor.e7"
                                         }
                                     },
                                     {
@@ -1223,6 +1275,755 @@
                                     }
                                 ]
                             }
+                        },
+                        {
+                            "manage": {
+                                "type": "panel",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    164,
+                                    26
+                                ],
+                                "size": [
+                                    260,
+                                    200
+                                ],
+                                "layer": 3,
+                                "visible": false,
+                                "controls": [
+                                    {
+                                        "bg": {
+                                            "type": "image",
+                                            "size": [
+                                                "100%",
+                                                "100%"
+                                            ],
+                                            "layer": 0,
+                                            "texture": "textures/ui/mei/flat/inset"
+                                        }
+                                    },
+                                    {
+                                        "header": {
+                                            "type": "panel",
+                                            "anchor_from": "top_left",
+                                            "anchor_to": "top_left",
+                                            "offset": [
+                                                2,
+                                                2
+                                            ],
+                                            "size": [
+                                                "100% - 4px",
+                                                18
+                                            ],
+                                            "layer": 4,
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "label",
+                                                        "anchor_from": "left_middle",
+                                                        "anchor_to": "left_middle",
+                                                        "offset": [
+                                                            4,
+                                                            0
+                                                        ],
+                                                        "size": [
+                                                            "default",
+                                                            10
+                                                        ],
+                                                        "color": [
+                                                            0.88,
+                                                            0.9,
+                                                            0.94
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": true,
+                                                        "text": ""
+                                                    }
+                                                },
+                                                {
+                                                    "tab_cards@MeiRecipeTree.flat_button": {
+                                                        "anchor_from": "right_middle",
+                                                        "anchor_to": "right_middle",
+                                                        "offset": [
+                                                            -98,
+                                                            0
+                                                        ],
+                                                        "$flat_size": [
+                                                            48,
+                                                            13
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_group@MeiRecipeTree.flat_button": {
+                                                        "anchor_from": "right_middle",
+                                                        "anchor_to": "right_middle",
+                                                        "offset": [
+                                                            -48,
+                                                            0
+                                                        ],
+                                                        "$flat_size": [
+                                                            44,
+                                                            13
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "new_tpl@MeiRecipeTree.flat_button": {
+                                                        "anchor_from": "right_middle",
+                                                        "anchor_to": "right_middle",
+                                                        "offset": [
+                                                            -2,
+                                                            0
+                                                        ],
+                                                        "$flat_size": [
+                                                            44,
+                                                            13
+                                                        ]
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "hline": {
+                                            "type": "image",
+                                            "anchor_from": "top_left",
+                                            "anchor_to": "top_left",
+                                            "offset": [
+                                                4,
+                                                20
+                                            ],
+                                            "size": [
+                                                "100% - 8px",
+                                                1
+                                            ],
+                                            "layer": 2,
+                                            "alpha": 0.12,
+                                            "fill": true,
+                                            "texture": "textures/ui/mei/white"
+                                        }
+                                    },
+                                    {
+                                        "cards": {
+                                            "type": "panel",
+                                            "anchor_from": "top_left",
+                                            "anchor_to": "top_left",
+                                            "offset": [
+                                                2,
+                                                22
+                                            ],
+                                            "size": [
+                                                "100% - 4px",
+                                                "100% - 24px"
+                                            ],
+                                            "layer": 3,
+                                            "controls": [
+                                                {
+                                                    "p_head": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            4,
+                                                            2
+                                                        ],
+                                                        "size": [
+                                                            "default",
+                                                            9
+                                                        ],
+                                                        "color": [
+                                                            0.62,
+                                                            0.64,
+                                                            0.7
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "text": "页面摘要（点选下方看配方）"
+                                                    }
+                                                },
+                                                {
+                                                    "p_prev@MeiRecipeTree.flat_icon_button": {
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -42,
+                                                            0
+                                                        ],
+                                                        "$flat_icon": "textures/ui/mei/icons/arrow_left",
+                                                        "$flat_tip": "上一页"
+                                                    }
+                                                },
+                                                {
+                                                    "p_num": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -20,
+                                                            2
+                                                        ],
+                                                        "size": [
+                                                            20,
+                                                            10
+                                                        ],
+                                                        "color": [
+                                                            0.68,
+                                                            0.7,
+                                                            0.76
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "text": "1/1",
+                                                        "text_alignment": "center"
+                                                    }
+                                                },
+                                                {
+                                                    "p_next@MeiRecipeTree.flat_icon_button": {
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -4,
+                                                            0
+                                                        ],
+                                                        "$flat_icon": "textures/ui/mei/icons/arrow_right",
+                                                        "$flat_tip": "下一页"
+                                                    }
+                                                },
+                                                {
+                                                    "p_empty": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            6,
+                                                            22
+                                                        ],
+                                                        "size": [
+                                                            "100% - 12px",
+                                                            20
+                                                        ],
+                                                        "color": [
+                                                            0.68,
+                                                            0.7,
+                                                            0.76
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "visible": false,
+                                                        "text": ""
+                                                    }
+                                                },
+                                                {
+                                                    "pc0@MeiEditor.page_card": {}
+                                                },
+                                                {
+                                                    "pc1@MeiEditor.page_card": {}
+                                                },
+                                                {
+                                                    "pc2@MeiEditor.page_card": {}
+                                                },
+                                                {
+                                                    "r_head": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            4,
+                                                            126
+                                                        ],
+                                                        "size": [
+                                                            "default",
+                                                            10
+                                                        ],
+                                                        "color": [
+                                                            0.72,
+                                                            0.94,
+                                                            0.78
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "text": ""
+                                                    }
+                                                },
+                                                {
+                                                    "r_prev@MeiRecipeTree.flat_icon_button": {
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -42,
+                                                            125
+                                                        ],
+                                                        "$flat_icon": "textures/ui/mei/icons/arrow_left",
+                                                        "$flat_tip": "上一页"
+                                                    }
+                                                },
+                                                {
+                                                    "r_num": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -20,
+                                                            127
+                                                        ],
+                                                        "size": [
+                                                            20,
+                                                            10
+                                                        ],
+                                                        "color": [
+                                                            0.68,
+                                                            0.7,
+                                                            0.76
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "text": "1/1",
+                                                        "text_alignment": "center"
+                                                    }
+                                                },
+                                                {
+                                                    "r_next@MeiRecipeTree.flat_icon_button": {
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -4,
+                                                            125
+                                                        ],
+                                                        "$flat_icon": "textures/ui/mei/icons/arrow_right",
+                                                        "$flat_tip": "下一页"
+                                                    }
+                                                },
+                                                {
+                                                    "r_empty": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            6,
+                                                            142
+                                                        ],
+                                                        "size": [
+                                                            "100% - 12px",
+                                                            14
+                                                        ],
+                                                        "color": [
+                                                            0.62,
+                                                            0.64,
+                                                            0.7
+                                                        ],
+                                                        "enable_profanity_filter": false,
+                                                        "font_type": "default",
+                                                        "localize": false,
+                                                        "shadow": false,
+                                                        "visible": false,
+                                                        "text": ""
+                                                    }
+                                                },
+                                                {
+                                                    "rc0@MeiEditor.recipe_card": {}
+                                                },
+                                                {
+                                                    "rc1@MeiEditor.recipe_card": {}
+                                                },
+                                                {
+                                                    "rc2@MeiEditor.recipe_card": {}
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "group_form": {
+                                            "type": "panel",
+                                            "anchor_from": "top_left",
+                                            "anchor_to": "top_left",
+                                            "offset": [
+                                                2,
+                                                22
+                                            ],
+                                            "size": [
+                                                "100% - 4px",
+                                                "100% - 24px"
+                                            ],
+                                            "layer": 3,
+                                            "visible": false,
+                                            "controls": [
+                                                {
+                                                    "l0@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l1@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l2@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l3@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l4@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l5@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l6@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l7@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l8@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l9@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l10@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "l11@MeiEditor.form_label": {}
+                                                },
+                                                {
+                                                    "v0@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v1@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v2@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v3@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v4@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v5@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v6@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v7@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v8@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v9@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v10@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v11@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v12@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v13@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v14@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v15@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v16@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v17@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v18@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v19@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v20@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v21@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v22@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v23@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v24@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v25@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v26@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v27@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v28@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v29@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v30@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v31@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v32@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v33@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v34@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v35@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v36@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v37@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v38@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "v39@MeiEditor.form_value": {}
+                                                },
+                                                {
+                                                    "b0@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b1@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b2@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b3@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b4@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b5@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b6@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b7@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b8@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b9@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b10@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b11@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b12@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b13@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b14@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b15@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b16@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b17@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b18@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b19@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b20@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b21@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b22@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b23@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b24@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b25@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b26@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b27@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b28@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b29@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b30@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b31@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b32@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b33@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b34@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b35@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b36@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b37@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b38@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b39@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b40@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b41@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b42@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "b43@MeiEditor.form_button": {}
+                                                },
+                                                {
+                                                    "i0@MeiEditor.form_icon": {}
+                                                },
+                                                {
+                                                    "i1@MeiEditor.form_icon": {}
+                                                },
+                                                {
+                                                    "e0@MeiEditor.form_edit": {
+                                                        "$text_box_name": "mei.manage.e0"
+                                                    }
+                                                },
+                                                {
+                                                    "e1@MeiEditor.form_edit": {
+                                                        "$text_box_name": "mei.manage.e1"
+                                                    }
+                                                },
+                                                {
+                                                    "r0@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r1@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r2@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r3@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r4@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r5@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r6@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r7@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r8@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r9@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r10@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r11@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r12@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r13@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r14@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r15@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r16@MeiEditor.form_item": {}
+                                                },
+                                                {
+                                                    "r17@MeiEditor.form_item": {}
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
                         }
                     ]
                 }
@@ -1251,6 +2052,1199 @@
                         0,
                         30
                     ]
+                }
+            },
+            {
+                "picker": {
+                    "type": "image",
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "size": [
+                        268,
+                        158
+                    ],
+                    "layer": 50,
+                    "visible": false,
+                    "texture": "textures/ui/mei/flat/panel",
+                    "controls": [
+                        {
+                            "swallow": {
+                                "type": "input_panel",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "layer": 0,
+                                "is_swallow": true
+                            }
+                        },
+                        {
+                            "title": {
+                                "type": "label",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    8,
+                                    6
+                                ],
+                                "size": [
+                                    156,
+                                    10
+                                ],
+                                "layer": 2,
+                                "color": [
+                                    0.72,
+                                    0.94,
+                                    0.78
+                                ],
+                                "enable_profanity_filter": false,
+                                "font_type": "default",
+                                "localize": false,
+                                "shadow": true,
+                                "text": ""
+                            }
+                        },
+                        {
+                            "prev@MeiRecipeTree.flat_icon_button": {
+                                "anchor_from": "top_right",
+                                "anchor_to": "top_right",
+                                "offset": [
+                                    -60,
+                                    4
+                                ],
+                                "$flat_icon": "textures/ui/mei/icons/arrow_left",
+                                "$flat_tip": "上一页"
+                            }
+                        },
+                        {
+                            "num": {
+                                "type": "label",
+                                "anchor_from": "top_right",
+                                "anchor_to": "top_right",
+                                "offset": [
+                                    -38,
+                                    6
+                                ],
+                                "size": [
+                                    20,
+                                    10
+                                ],
+                                "layer": 2,
+                                "color": [
+                                    0.72,
+                                    0.74,
+                                    0.8
+                                ],
+                                "enable_profanity_filter": false,
+                                "font_type": "default",
+                                "localize": false,
+                                "shadow": false,
+                                "text": "1/1",
+                                "text_alignment": "center"
+                            }
+                        },
+                        {
+                            "next@MeiRecipeTree.flat_icon_button": {
+                                "anchor_from": "top_right",
+                                "anchor_to": "top_right",
+                                "offset": [
+                                    -22,
+                                    4
+                                ],
+                                "$flat_icon": "textures/ui/mei/icons/arrow_right",
+                                "$flat_tip": "下一页"
+                            }
+                        },
+                        {
+                            "close@MeiRecipeTree.flat_icon_button": {
+                                "anchor_from": "top_right",
+                                "anchor_to": "top_right",
+                                "offset": [
+                                    -4,
+                                    4
+                                ],
+                                "$flat_icon": "textures/ui/mei/icons/cross",
+                                "$flat_tip": "关闭"
+                            }
+                        },
+                        {
+                            "line": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [
+                                    6,
+                                    20
+                                ],
+                                "size": [
+                                    "100% - 12px",
+                                    1
+                                ],
+                                "layer": 2,
+                                "alpha": 0.14,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "empty": {
+                                "type": "label",
+                                "anchor_from": "center",
+                                "anchor_to": "center",
+                                "size": [
+                                    220,
+                                    14
+                                ],
+                                "layer": 2,
+                                "color": [
+                                    0.68,
+                                    0.7,
+                                    0.76
+                                ],
+                                "enable_profanity_filter": false,
+                                "font_type": "default",
+                                "localize": false,
+                                "shadow": false,
+                                "visible": false,
+                                "text": "",
+                                "text_alignment": "center"
+                            }
+                        },
+                        {
+                            "pk0@MeiEditor.picker_card": {
+                                "offset": [
+                                    8,
+                                    25
+                                ]
+                            }
+                        },
+                        {
+                            "pk1@MeiEditor.picker_card": {
+                                "offset": [
+                                    136,
+                                    25
+                                ]
+                            }
+                        },
+                        {
+                            "pk2@MeiEditor.picker_card": {
+                                "offset": [
+                                    8,
+                                    68
+                                ]
+                            }
+                        },
+                        {
+                            "pk3@MeiEditor.picker_card": {
+                                "offset": [
+                                    136,
+                                    68
+                                ]
+                            }
+                        },
+                        {
+                            "pk4@MeiEditor.picker_card": {
+                                "offset": [
+                                    8,
+                                    111
+                                ]
+                            }
+                        },
+                        {
+                            "pk5@MeiEditor.picker_card": {
+                                "offset": [
+                                    136,
+                                    111
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "page_card": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            260,
+            40
+        ],
+        "layer": 2,
+        "visible": false,
+        "controls": [
+            {
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 0,
+                    "texture": "textures/ui/mei/flat/slot"
+                }
+            },
+            {
+                "on": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        1,
+                        2
+                    ],
+                    "size": [
+                        2,
+                        "100% - 4px"
+                    ],
+                    "layer": 2,
+                    "visible": false,
+                    "color": [
+                        0.49,
+                        0.77,
+                        0.5
+                    ],
+                    "fill": true,
+                    "texture": "textures/ui/mei/white"
+                }
+            },
+            {
+                "select": {
+                    "type": "button",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 1,
+                    "default_control": "default",
+                    "hover_control": "hover",
+                    "pressed_control": "pressed",
+                    "controls": [
+                        {
+                            "default": {
+                                "type": "panel"
+                            }
+                        },
+                        {
+                            "hover": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.08,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "pressed": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.14,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "item": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        5,
+                        11
+                    ],
+                    "size": [
+                        18,
+                        18
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "fallback": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        8,
+                        14
+                    ],
+                    "size": [
+                        12,
+                        12
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.75,
+                        0.78,
+                        0.85
+                    ],
+                    "texture": "textures/ui/mei/icons/edit"
+                }
+            },
+            {
+                "name": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        28,
+                        3
+                    ],
+                    "size": [
+                        "100% - 156px",
+                        10
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.95,
+                        0.96,
+                        0.99
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": true,
+                    "text": ""
+                }
+            },
+            {
+                "spec": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        28,
+                        14
+                    ],
+                    "size": [
+                        "100% - 156px",
+                        9
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.58,
+                        0.85,
+                        0.6
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "text": ""
+                }
+            },
+            {
+                "ex_lbl": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        28,
+                        26
+                    ],
+                    "size": [
+                        22,
+                        9
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.6,
+                        0.62,
+                        0.68
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "visible": false,
+                    "text": "示例:"
+                }
+            },
+            {
+                "ex_in0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        50,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_in1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        64,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_arr": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        80,
+                        26
+                    ],
+                    "size": [
+                        8,
+                        8
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.95,
+                        0.82,
+                        0.42
+                    ],
+                    "texture": "textures/ui/mei/icons/arrow_right",
+                    "visible": false
+                }
+            },
+            {
+                "ex_out0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        90,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_out1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        104,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_out2": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        118,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_empty": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        28,
+                        26
+                    ],
+                    "size": [
+                        "100% - 156px",
+                        9
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.58,
+                        0.6,
+                        0.66
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "visible": false,
+                    "text": ""
+                }
+            },
+            {
+                "b_ui@MeiRecipeTree.flat_button": {
+                    "anchor_from": "right_middle",
+                    "anchor_to": "right_middle",
+                    "offset": [
+                        -86,
+                        0
+                    ],
+                    "$flat_size": [
+                        38,
+                        15
+                    ],
+                    "layer": 4
+                }
+            },
+            {
+                "b_rec@MeiRecipeTree.flat_button": {
+                    "anchor_from": "right_middle",
+                    "anchor_to": "right_middle",
+                    "offset": [
+                        -45,
+                        0
+                    ],
+                    "$flat_size": [
+                        38,
+                        15
+                    ],
+                    "layer": 4
+                }
+            },
+            {
+                "b_mov@MeiRecipeTree.flat_button": {
+                    "anchor_from": "right_middle",
+                    "anchor_to": "right_middle",
+                    "offset": [
+                        -4,
+                        0
+                    ],
+                    "$flat_size": [
+                        38,
+                        15
+                    ],
+                    "layer": 4
+                }
+            }
+        ]
+    },
+    "recipe_card": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            260,
+            25
+        ],
+        "layer": 2,
+        "visible": false,
+        "controls": [
+            {
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 0,
+                    "texture": "textures/ui/mei/flat/slot"
+                }
+            },
+            {
+                "select": {
+                    "type": "button",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 1,
+                    "default_control": "default",
+                    "hover_control": "hover",
+                    "pressed_control": "pressed",
+                    "controls": [
+                        {
+                            "default": {
+                                "type": "panel"
+                            }
+                        },
+                        {
+                            "hover": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.08,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "pressed": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.14,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "idx": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        4,
+                        7
+                    ],
+                    "size": [
+                        16,
+                        10
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.68,
+                        0.7,
+                        0.76
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "text": ""
+                }
+            },
+            {
+                "in0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        20,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "in1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        35,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "in2": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        50,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "arrow": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        66,
+                        8
+                    ],
+                    "size": [
+                        8,
+                        8
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.95,
+                        0.82,
+                        0.42
+                    ],
+                    "texture": "textures/ui/mei/icons/arrow_right",
+                    "visible": true
+                }
+            },
+            {
+                "out0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        78,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "out1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        93,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "out2": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        108,
+                        5
+                    ],
+                    "size": [
+                        14,
+                        14
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "desc": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        100,
+                        7
+                    ],
+                    "size": [
+                        "default",
+                        10
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.78,
+                        0.8,
+                        0.86
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "text": ""
+                }
+            },
+            {
+                "b_edit@MeiRecipeTree.flat_button": {
+                    "anchor_from": "right_middle",
+                    "anchor_to": "right_middle",
+                    "offset": [
+                        -4,
+                        0
+                    ],
+                    "$flat_size": [
+                        32,
+                        14
+                    ],
+                    "layer": 4
+                }
+            }
+        ]
+    },
+    "picker_card": {
+        "type": "panel",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [
+            124,
+            40
+        ],
+        "layer": 2,
+        "visible": false,
+        "controls": [
+            {
+                "bg": {
+                    "type": "image",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 0,
+                    "texture": "textures/ui/mei/flat/slot"
+                }
+            },
+            {
+                "on": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        1,
+                        2
+                    ],
+                    "size": [
+                        2,
+                        "100% - 4px"
+                    ],
+                    "layer": 2,
+                    "visible": false,
+                    "color": [
+                        0.49,
+                        0.77,
+                        0.5
+                    ],
+                    "fill": true,
+                    "texture": "textures/ui/mei/white"
+                }
+            },
+            {
+                "btn": {
+                    "type": "button",
+                    "size": [
+                        "100%",
+                        "100%"
+                    ],
+                    "layer": 1,
+                    "default_control": "default",
+                    "hover_control": "hover",
+                    "pressed_control": "pressed",
+                    "controls": [
+                        {
+                            "default": {
+                                "type": "panel"
+                            }
+                        },
+                        {
+                            "hover": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.08,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        },
+                        {
+                            "pressed": {
+                                "type": "image",
+                                "size": [
+                                    "100%",
+                                    "100%"
+                                ],
+                                "alpha": 0.14,
+                                "fill": true,
+                                "texture": "textures/ui/mei/white"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "item": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        4,
+                        12
+                    ],
+                    "size": [
+                        16,
+                        16
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "fallback": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        6,
+                        14
+                    ],
+                    "size": [
+                        11,
+                        11
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.75,
+                        0.78,
+                        0.85
+                    ],
+                    "texture": "textures/ui/mei/icons/edit"
+                }
+            },
+            {
+                "name": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        24,
+                        3
+                    ],
+                    "size": [
+                        96,
+                        10
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.95,
+                        0.96,
+                        0.99
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": true,
+                    "text": ""
+                }
+            },
+            {
+                "spec": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        24,
+                        14
+                    ],
+                    "size": [
+                        96,
+                        9
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.58,
+                        0.85,
+                        0.6
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "text": ""
+                }
+            },
+            {
+                "sub": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        24,
+                        26
+                    ],
+                    "size": [
+                        96,
+                        9
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.62,
+                        0.64,
+                        0.7
+                    ],
+                    "enable_profanity_filter": false,
+                    "font_type": "default",
+                    "localize": false,
+                    "shadow": false,
+                    "visible": false,
+                    "text": ""
+                }
+            },
+            {
+                "ex_in0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        24,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_in1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        38,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_arr": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        53,
+                        26
+                    ],
+                    "size": [
+                        8,
+                        8
+                    ],
+                    "layer": 3,
+                    "color": [
+                        0.95,
+                        0.82,
+                        0.42
+                    ],
+                    "texture": "textures/ui/mei/icons/arrow_right",
+                    "visible": false
+                }
+            },
+            {
+                "ex_out0": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        63,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_out1": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        77,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
+                }
+            },
+            {
+                "ex_out2": {
+                    "type": "custom",
+                    "renderer": "inventory_item_renderer",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        91,
+                        24
+                    ],
+                    "size": [
+                        13,
+                        13
+                    ],
+                    "layer": 3,
+                    "visible": false
                 }
             }
         ]

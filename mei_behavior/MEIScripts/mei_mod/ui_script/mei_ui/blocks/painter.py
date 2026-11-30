@@ -33,7 +33,7 @@ from mod_log import logger
 
 from MEIScripts.common.classes.types.block import ROLE_CAT, ROLES, parse_item
 from MEIScripts.constants.texts import UserText
-from MEIScripts.mei_mod.state.user_recipes import holder_index
+from MEIScripts.mei_mod.state.user_recipes import holder_index, interpolate_text, slot_key
 from MEIScripts.registry.blocks import BlockRegistry
 from MEIScripts.utils.text import error_text, native_str
 
@@ -99,8 +99,8 @@ def field_info(field_id):  # type: (str) -> tuple
 class BlockView(object):
     """ 交给 BlockType.Paint / Tick 的东西：这块积木的数据、它装的东西、写控件的方法（只写变了的，见 writer.ControlWriter）"""
 
-    __slots__ = ("Painter", "Index", "Type", "Data", "Writer", "Role", "Number", "Entry", "Rotation", "Dirty", "Name", "Layer",
-                 "Order")
+    __slots__ = ("Painter", "Index", "Type", "Data", "Writer", "Role", "Number", "Entry", "Hidden", "Rotation", "Dirty",
+                 "Name", "Layer", "Order")
 
     def __init__(self, painter, index, block_type, data, writer, name):
         self.Painter = painter
@@ -113,6 +113,7 @@ class BlockView(object):
         self.Role = None  # type: str or None  # 装东西的积木：角色
         self.Number = 0  # type: int  # 装东西的积木：同一角色里排第几（从 0 起）
         self.Entry = None  # type: any  # 装东西的积木：这一格的 Ingredient（空格是 None）
+        self.Hidden = False  # type: bool  # 这条配方里这一格是否设为隐藏
         self.Rotation = 0  # type: int  # 候选轮播到第几样
         self.Dirty = True  # type: bool  # 要（重新）画
         self.Name = name  # type: str  # 控件名
@@ -194,7 +195,7 @@ class BlockView(object):
         return UserText.FieldLine.format(name, format_number(value), unit).strip()
 
     def Format(self, text):  # type: (any) -> any
-        """ 文字里的 {字段} 换成这条配方的值；没填的换成空（编辑器里排版时留着字段名，好认）"""
+        """ 文字里的 {字段} 与自定义 {变量} 换成这条配方的值；没填的换成默认值或空（界面排版态保留占位符）"""
         if not isinstance(text, basestring):
             return text
         result = _unicode(text)
@@ -208,6 +209,11 @@ class BlockView(object):
             else:
                 shown = _unicode(format_number(value))
             result = result.replace(token, shown)
+        if u"{" in result and (self.Painter.PageVars or self.Painter.RecipeVars):
+            result = interpolate_text(
+                result, self.Painter.PageVars, self.Painter.RecipeVars,
+                raw=self.Painter.RawVars, fallback_token=(self.Painter.Editing and not self.Painter.RawVars),
+            )
         return result
 
     def EntryLore(self):  # type: () -> list
@@ -304,6 +310,10 @@ class BlockPainter(object):
         self.Fields = {}  # type: dict  # 这条配方的数值字段
         self.FieldMax = {}  # type: dict  # 这一页每个字段最大的值（条画满多少）
         self.PageFields = []  # type: list  # 这一页用到的字段（文字里的 {字段} 按它换）
+        self.PageVars = []  # type: list  # 这一页定义的自定义变量 [{"k", "label", "def"}]
+        self.RecipeVars = {}  # type: dict  # 这条配方的变量覆盖值 {k: unicode}
+        self.Hidden = set()  # type: set  # 这条配方隐藏的格子集合 {"in:0", ...}
+        self.RawVars = False  # type: bool  # True 时文字积木保留 {变量名} 原样（界面排版态）
         self.Ticks = 0  # type: int
         self.Serial = 0  # type: int
         self.Unknown = 0  # type: int  # 排版里认不出种类的积木几块
@@ -318,12 +328,15 @@ class BlockPainter(object):
         self.Parent = parent
         self.Prefix = prefix or "b"
 
-    def Layout(self, blocks, page_fields=None):  # type: (list, list) -> None
+    def Layout(self, blocks, page_fields=None, page_vars=None):  # type: (list, list, list) -> None
         """
         照排版建 / 挪控件。blocks 是这一页的积木（存的 dict；这里按种类规整一遍）。
         种类认不出的跳过（原样留在数据里）
         """
         self.PageFields = [native_str(field) for field in (page_fields or ())]
+        new_vars = list(page_vars or ())
+        vars_changed = new_vars != self.PageVars
+        self.PageVars = new_vars
         numbering = dict((index, (role, number)) for index, role, number in holder_index(blocks, holds))
         views, self.Unknown = [], 0
         for index, raw in enumerate(blocks or ()):
@@ -337,7 +350,7 @@ class BlockPainter(object):
             data = block_type.Normalize(raw)
             if old is not None and old.Type is block_type:
                 view = old
-                if view.Data != data:
+                if view.Data != data or vars_changed:
                     view.Data = data
                     view.Dirty = True
             else:
@@ -427,6 +440,8 @@ class BlockPainter(object):
         for view in self.Views:
             if view is None:
                 continue
+            if view.Hidden and not self.Editing:
+                continue
             left, top = view.Data.get("x", 0), view.Data.get("y", 0)
             width, height = view.Size
             if not (left <= x < left + width and top <= y < top + height):
@@ -438,25 +453,31 @@ class BlockPainter(object):
 
     # 内容
 # ======================================================================================================================
-    def SetContent(self, entries, fields=None, field_max=None):  # type: (dict, dict, dict) -> None
+    def SetContent(self, entries, fields=None, field_max=None, recipe_vars=None, hidden=None):
+        # type: (dict, dict, dict, dict, any) -> None
         """
         这一行显示哪条配方：entries {角色: [Ingredient 或 None]}（同一角色第 k 个对上第 k 块），fields 这条配方的数值字段，
-        field_max 这一页每个字段最大的值。空的 entries（编辑器排版时）就是全空
+        field_max 这一页每个字段最大的值，recipe_vars 配方自定义变量值，hidden 隐藏格集合。空的 entries（编辑器排版时）就是全空
         """
         entries = entries or {}
         self.Fields = dict(fields or {})
         self.FieldMax = dict(field_max or {})
+        self.RecipeVars = dict(recipe_vars or {})
+        self.Hidden = set(hidden or ())
         for view in self.Views:
             if view is None:
                 continue
             entry = None
+            is_hidden = False
             if view.Role in ROLES:
                 cells = entries.get(view.Role) or ()
                 entry = cells[view.Number] if view.Number < len(cells) else None
                 if entry is not None and entry.is_empty():
                     entry = None
+                is_hidden = slot_key(view.Role, view.Number) in self.Hidden
             if entry is not view.Entry:
                 view.Entry, view.Rotation = entry, 0
+            view.Hidden = is_hidden
             view.Dirty = True
 
     def Invalidate(self):
@@ -472,11 +493,14 @@ class BlockPainter(object):
             if view is None or not view.Dirty:
                 continue
             view.Writer.Missed = False
-            try:
-                view.Type.Paint(view)
-            except Exception as e:  # noqa  一块积木画坏了只丢这一块
-                _warn_once(("paint", view.Type.Id), "[MEI/blocks] 积木 {} 画的时候出错（之后不再记）: {}".format(
-                    view.Type.Id, error_text(e)))
+            hide_real = bool(view.Hidden and not self.Editing)
+            view.Writer.SetVisible("", not hide_real)
+            if not hide_real:
+                try:
+                    view.Type.Paint(view)
+                except Exception as e:  # noqa  一块积木画坏了只丢这一块
+                    _warn_once(("paint", view.Type.Id), "[MEI/blocks] 积木 {} 画的时候出错（之后不再记）: {}".format(
+                        view.Type.Id, error_text(e)))
             view.Dirty = view.Writer.Missed
             if view.Dirty:
                 done = False

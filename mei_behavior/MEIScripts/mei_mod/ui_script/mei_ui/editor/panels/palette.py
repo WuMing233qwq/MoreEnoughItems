@@ -33,9 +33,10 @@ ADD = "add:"
 
 
 def tabs(editor):  # type: (any) -> FormRow
-    """ 控件 / 页面两个页签 """
-    return FormRow(BUTTONS, TAB, buttons=[("blocks", EditorText.TabBlocks, ON if editor.LeftTab == "blocks" else None),
-                                          ("page", EditorText.TabPage, ON if editor.LeftTab == "page" else None)])
+    """ 页面 / 积木 / 变量三个页签 """
+    return FormRow(BUTTONS, TAB, buttons=[("page", EditorText.TabPage, ON if editor.LeftTab == "page" else None),
+                                          ("blocks", EditorText.TabBlocks, ON if editor.LeftTab == "blocks" else None),
+                                          ("vars", EditorText.TabVars, ON if editor.LeftTab == "vars" else None)])
 
 
 def rows(editor):  # type: (any) -> list

@@ -23,7 +23,7 @@
 from MEIScripts.constants.texts import EditorText
 
 from ..form import TEXT, FormRow
-from . import block, page, palette, recipe
+from . import block, page, palette, recipe, vars as vars_panel
 
 
 def _modules(editor):  # type: (any) -> tuple
@@ -31,7 +31,7 @@ def _modules(editor):  # type: (any) -> tuple
         return (recipe,)
     if editor.Selected is not None:
         return (block,)
-    return (palette, page)
+    return (palette, page, vars_panel)
 
 
 def rows(editor):  # type: (any) -> list
@@ -41,7 +41,11 @@ def rows(editor):  # type: (any) -> list
         return [FormRow(TEXT, label=EditorText.PreviewHint)]
     if editor.Selected is not None:
         return block.rows(editor)
-    return page.rows(editor) if editor.LeftTab == "page" else palette.rows(editor)
+    if editor.LeftTab == "page":
+        return page.rows(editor)
+    if editor.LeftTab == "vars":
+        return vars_panel.rows(editor)
+    return palette.rows(editor)
 
 
 def act(editor, key, op, value):  # type: (any, str, str, any) -> bool

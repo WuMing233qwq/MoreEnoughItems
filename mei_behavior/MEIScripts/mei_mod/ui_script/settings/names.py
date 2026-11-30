@@ -21,7 +21,7 @@
 """
 
 SCREEN_DEF = "settings.screen_world_controls_and_settings"
-""" 暂停菜单进的那个游戏内设置页 """
+""" 原版暂停设置页（强制兼容不注入）"""
 
 PROXY_PATH = "MEIScripts.mei_mod.ui_script.settings.proxy.SettingsProxy"
 
@@ -36,10 +36,18 @@ DEGRADED = "#mei.settings.degraded"
 ABOUT = "#mei.settings.about"
 
 EDITOR = "#mei.settings.editor"
-""" 「编辑器」页那一行字：有几个页面、几条配方 """
+""" 「自定义配方」页那一行字：有几个页面、几条配方 """
 
 EDITOR_ENABLED = "#mei.settings.editor.enabled"
-""" 「编辑器」页里「启用自定义配方」开着没有：关着时「打开 MEI 编辑器」「显示『添加配方』」两行灰着 """
+""" 「自定义配方」页里「启用自定义配方」开着没有：关着时「显示『添加配方』」灰着 """
+
+
+def tab_visible(tab):  # type: (str) -> str
+    return "#{}.tab.{}".format(PREFIX, tab)
+
+
+def tab_button(tab):  # type: (str) -> str
+    return "button.{}.tab.{}".format(PREFIX, tab)
 
 
 def toggle_changed(key):  # type: (str) -> str

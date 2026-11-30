@@ -19,7 +19,6 @@
         "ui/mei/recipes/fuel.json",
         "ui/mei/recipes/furnace.json",
         "ui/mei/recipes/smithing_table.json",
-        "ui/mei/recipes/stonecutter.json",
-        "ui/settings_screen.json"
+        "ui/mei/recipes/stonecutter.json"
     ]
 }

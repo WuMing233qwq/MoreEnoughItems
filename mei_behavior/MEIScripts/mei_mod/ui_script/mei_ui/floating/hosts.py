@@ -21,7 +21,7 @@ import mod.client.extraClientApi as clientApi
 from mod_log import logger
 
 from MEIScripts.constants.codes import NameConst
-from MEIScripts.constants.ui import EditorConst, FloatConst, ManagerConst, TreeConst
+from MEIScripts.constants.ui import EditorConst, FloatConst, ManagerConst, SettingsConst, TreeConst
 from MEIScripts.mei_mod.state.settings import GetCompatMountMode, GetHudMountMode
 from MEIScripts.mei_mod.ui_script.mei_ui import context
 from MEIScripts.mei_mod.ui_script.mei_ui.core.params import MOUNT_MODE, RECIPE_TARGET
@@ -40,6 +40,7 @@ RESERVED_NAMESPACES = (
     TreeConst.UiNameSpace,
     EditorConst.UiNameSpace,
     ManagerConst.UiNameSpace,
+    SettingsConst.UiNameSpace,
 )
 """ MEI 自己压栈开的界面命名空间，一律不注入 """
 

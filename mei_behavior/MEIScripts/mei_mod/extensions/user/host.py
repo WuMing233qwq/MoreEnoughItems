@@ -195,10 +195,11 @@ class UserPageHost(RecipePageHost):
         if content is None:
             return False
         recipe = row.Recipe
+        rdata = recipe.Data or {}
         row.Painter.Attach(content)
-        row.Painter.Layout(data["blocks"], data["fields"])
+        row.Painter.Layout(data["blocks"], data["fields"], data.get("vars"))
         row.Painter.SetContent({"in": recipe.Inputs, "out": recipe.Outputs, "cat": recipe.Catalysts},
-                               (recipe.Data or {}).get("f"), top)
+                               rdata.get("f"), top, rdata.get("vars"), rdata.get("hidden"))
         self.__PaintButtons(row)
         return row.Painter.Paint() and not row.Writer.Missed
 

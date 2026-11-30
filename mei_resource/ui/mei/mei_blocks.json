@@ -119,6 +119,7 @@
                     "type": "image",
                     "size": ["100%", "100%"],
                     "layer": 0,
+                    "alpha": 1.0,
                     "texture": "textures/ui/cell_image"
                 }
             },
@@ -173,6 +174,46 @@
                     "anchor_to": "bottom_left",
                     "offset": [2, -2],
                     "color": [0.54, 0.42, 1.0]
+                }
+            },
+            {
+                "hidden_mark": {
+                    "type": "panel",
+                    "size": ["100%", "100%"],
+                    "layer": 7,
+                    "visible": false,
+                    "controls": [
+                        {
+                            "shade": {
+                                "type": "image",
+                                "size": ["100% - 2px", "100% - 2px"],
+                                "layer": 0,
+                                "alpha": 0.42,
+                                "fill": true,
+                                "texture": "textures/ui/mei/black"
+                            }
+                        },
+                        {
+                            "frame": {
+                                "type": "image",
+                                "size": ["100%", "100%"],
+                                "layer": 1,
+                                "color": [1.0, 0.84, 0.36],
+                                "alpha": 0.85,
+                                "texture": "textures/ui/mei/white_border"
+                            }
+                        },
+                        {
+                            "tag@MeiBlocks.label_base": {
+                                "anchor_from": "center",
+                                "anchor_to": "center",
+                                "layer": 2,
+                                "color": [1.0, 0.85, 0.4],
+                                "text": "隐",
+                                "text_alignment": "center"
+                            }
+                        }
+                    ]
                 }
             },
             {

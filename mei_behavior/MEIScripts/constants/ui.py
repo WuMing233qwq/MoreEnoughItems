@@ -509,22 +509,27 @@ class TreePath(object):
 
 
 class EditorConst(object):
-    """ MEI 编辑器（mei_ui/editor/，docs/architecture/user_recipes.md §12、§13）"""
+    """ MEI 自定义配方中心（管理 / 界面 / 配方 合并版，mei_ui/editor/）"""
     UiNameSpace = "MeiEditor"  # editor.json 的命名空间
     ScreenDef = UiNameSpace + ".editor_screen"  # 画布（common.base_screen 派生，根面板的路径与原版界面相同：UiPathConst.ScreenRoot）
     ScreenKey = "MeiEditor"  # RegisterUI / PushScreen 的 uiKey，命名空间是 NameConst.NameSpace
     CloseName = "button.mei.editor.close"  # ESC、背包键在画布上 global 映射到它
     ButtonName = "button.mei.editor.{}"  # 顶栏按钮的点击名（与 JSON 里的控件名相同；BF_ButtonClickUp 只能单个绑定，引擎结论 §9）
-    TopButtons = ("tab_ui", "tab_recipe", "page_prev", "page_next", "page_new", "preview", "save", "left", "items", "manager",
-                  "close_button")
-    TopTextButtons = ("tab_ui", "tab_recipe", "preview", "save")  # 写字的（按字改宽），其余是 14×14 的图标按钮
-    # 左栏的控件池（与 editor.json 一致）：标签、值、按钮、图标、输入框、物品
-    Labels = 16
-    Values = 16
-    Buttons = 40
-    Icons = 12
-    Edits = 6
+    TopButtons = ("tab_manage", "tab_ui", "tab_recipe", "page_prev", "page_pick", "page_next", "page_new",
+                  "preview", "save", "left", "items", "close_button")
+    TopTextButtons = ("tab_manage", "tab_ui", "tab_recipe", "page_pick", "preview", "save")
+    # 左栏的控件池（与 editor.json 一致，同时服务管理模式分组列与编辑模式表单）
+    Labels = 22
+    Values = 22
+    Buttons = 44
+    Icons = 20
+    Edits = 8
     Items = 20
+    # 管理视图右栏「分组设置 / 服务器共享」表单池（与 editor.json 的 manage/group_form 一致）
+    ManageFormPool = {"l": 12, "v": 40, "b": 44, "i": 2, "e": 2, "r": 18}
+    ManagePageCards = 3  # 管理视图一页显示几张结构化页面摘要卡（零缩略图）
+    ManageRecipeCards = 3  # 管理视图一页显示几张配方图标卡
+    PickerCards = 6  # 模板选择 / 新建预设浮层一页几张（2×3，一页展示全部内置预设）
     LeftWidth = 160  # 左栏宽（含和工作区之间的 Pad；editor.json 里左栏是 LeftWidth - Pad）
     TopHeight = 20
     Pad = 4
@@ -541,15 +546,42 @@ class EditorConst(object):
 
 
 class EditorPath(object):
-    # MEI 编辑器界面里的控件（editor.json）。根面板就是 $screen_content（common.base_screen 的 root_screen_panel）
+    # MEI 自定义配方中心界面里的控件（editor.json）。根面板就是 $screen_content（common.base_screen 的 root_screen_panel）
     Root = UiPathConst.ScreenRoot
     Window = Root + "/window"
     Top = Window + "/top"
     LeftBar = Top + "/lbar"
     RightBar = Top + "/rbar"
-    PageName = LeftBar + "/page_slot/name"
+    PageName = LeftBar + "/page_pick/label"
     Left = Window + "/left"
     Work = Window + "/work"
+    Manage = Window + "/manage"
+    ManageHeader = Manage + "/header"
+    ManageTitle = ManageHeader + "/title"
+    ManageTabCards = ManageHeader + "/tab_cards"
+    ManageTabGroup = ManageHeader + "/tab_group"
+    ManageNewTpl = ManageHeader + "/new_tpl"
+    ManageCards = Manage + "/cards"
+    ManagePageCard = ManageCards + "/pc{}"
+    ManagePagePrev = ManageCards + "/p_prev"
+    ManagePageNext = ManageCards + "/p_next"
+    ManagePagePager = ManageCards + "/p_num"
+    ManagePageEmpty = ManageCards + "/p_empty"
+    ManageRecHead = ManageCards + "/r_head"
+    ManageRecPrev = ManageCards + "/r_prev"
+    ManageRecNext = ManageCards + "/r_next"
+    ManageRecPager = ManageCards + "/r_num"
+    ManageRecEmpty = ManageCards + "/r_empty"
+    ManageRecipeCard = ManageCards + "/rc{}"
+    ManageGroupForm = Manage + "/group_form"
+    Picker = Root + "/picker"
+    PickerTitle = Picker + "/title"
+    PickerClose = Picker + "/close"
+    PickerPrev = Picker + "/prev"
+    PickerNext = Picker + "/next"
+    PickerPager = Picker + "/num"
+    PickerEmpty = Picker + "/empty"
+    PickerCard = Picker + "/pk{}"
     Row = Work + "/row"
     Stage = Row + "/stage"
     Blank = Stage + "/blank"  # 拾取层：盖在积木上面的一个透明按钮，点了由脚本算点中的是哪一块
@@ -605,3 +637,41 @@ class ManagerPath(object):
     Left = Window + "/left"
     Right = Window + "/right"
     Toast = Root + "/toast"
+
+
+class SettingsConst(object):
+    """ MEI 独立设置中心（ui_script/settings/，由官方通用设置入口唤起）"""
+    UiNameSpace = "mei_settings"  # mei_settings.json 的命名空间（强制兼容不注入）
+    ScreenDef = UiNameSpace + ".settings_screen"  # 画布（common.base_screen 派生）
+    ScreenKey = "MeiSettings"  # RegisterUI / PushScreen 的 uiKey，命名空间是 NameConst.NameSpace
+    CloseName = "button.mei.settings.close"  # ESC、背包键在画布上 global 映射到它
+    TopClose = "button.mei.settings.close_button"  # 顶栏右上角关闭按钮
+    QuickRecipes = "button.mei.settings.quick_recipes"  # 左栏底部「直达自定义配方」按钮
+    Tabs = ("layout", "display", "float", "editor", "keys", "about")
+    TabButton = "button.mei.settings.tab.{}"  # 左栏页签按钮点击名
+    TabVisible = "#mei.settings.tab.{}"  # 兼容命名规则（探针对账）
+    OfficialIcon = "textures/ui/mei/icons/setting"  # 官方通用设置注册用图标（开发环境预览）
+    RowPool = 16  # 右栏通用静态复用行池大小（与 mei_settings.json 的 r0..r15 一致）
+    KeyPool = 28  # 右栏快捷键静态复用行池大小（与 mei_settings.json 的 k0..k27 一致）
+    MinWidth = 300  # 窗口最小宽高（铺满屏幕留边，与编辑器窗口尺寸对齐）
+    MinHeight = 160
+    LeftWidth = 104  # 左栏宽（含间隔）
+    TopHeight = 20
+    Pad = 4
+    LayoutFrames = 10
+
+
+class SettingsPath(object):
+    # MEI 独立设置中心里的控件（mei_settings.json）
+    Root = UiPathConst.ScreenRoot
+    Window = Root + "/window"
+    Top = Window + "/top"
+    Title = Top + "/title"
+    Left = Window + "/left"
+    Right = Window + "/right"
+    Scroll = Right + "/scroll"
+    RowSub = "/r{}"
+    KeyRowSub = "/k{}"
+    AboutBodySub = "/about_body"
+    TabButton = Left + "/tab_{}"
+    TabOn = "/on"

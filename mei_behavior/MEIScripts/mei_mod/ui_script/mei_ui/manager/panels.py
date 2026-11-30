@@ -138,7 +138,7 @@ def share_status(group):  # type: (dict) -> any
     return ManagerText.ShareHint, MUTE
 
 
-def right_rows(view):  # type: (any) -> list
+def right_rows(view, include_pages=True):  # type: (any, bool) -> list
     if view.Server is not None:
         return server_rows(view, view.Server)
     group = UserRecipeManager.Group(view.Selected)
@@ -163,23 +163,24 @@ def right_rows(view):  # type: (any) -> list
         rows.append(FormRow(TEXT, label=status, color=color))
     elif ShareClient.Removed.get(gid):
         rows.append(FormRow(TEXT, label=ManagerText.RemovedHint, color=WARN))
-    rows.append(FormRow(TITLE, label=ManagerText.Pages))
-    if view.Moving:
-        moving = UserRecipeManager.Page(view.Moving)
-        if moving is not None:
-            rows.append(FormRow(TEXT, label=ManagerText.MoveHint.format(page_name(moving)), color=HINT))
-    can_edit = view.UserRecipesEnabled()
-    counts = {}
-    for recipe in UserRecipeManager.Recipes():
-        counts[recipe["page"]] = counts.get(recipe["page"], 0) + 1
-    for page in pages:
-        icon = page_icon(page)
-        rows.append(FormRow(ITEM, PAGE + page["id"], item=BookmarkResolver.ResolveItem(icon) if icon else None,
-                            value=page_name(page), text=ManagerText.RecipeCount.format(counts.get(page["id"], 0)),
-                            buttons=[("move", ManagerText.Move, ON if view.Moving == page["id"] else None),
-                                     ("edit", ManagerText.Edit, None if can_edit else OFF)]))
-    if not pages:
-        rows.append(FormRow(TEXT, label=ManagerText.Empty))
+    if include_pages:
+        rows.append(FormRow(TITLE, label=ManagerText.Pages))
+        if view.Moving:
+            moving = UserRecipeManager.Page(view.Moving)
+            if moving is not None:
+                rows.append(FormRow(TEXT, label=ManagerText.MoveHint.format(page_name(moving)), color=HINT))
+        can_edit = view.UserRecipesEnabled()
+        counts = {}
+        for recipe in UserRecipeManager.Recipes():
+            counts[recipe["page"]] = counts.get(recipe["page"], 0) + 1
+        for page in pages:
+            icon = page_icon(page)
+            rows.append(FormRow(ITEM, PAGE + page["id"], item=BookmarkResolver.ResolveItem(icon) if icon else None,
+                                value=page_name(page), text=ManagerText.RecipeCount.format(counts.get(page["id"], 0)),
+                                buttons=[("move", ManagerText.Move, ON if view.Moving == page["id"] else None),
+                                         ("edit", ManagerText.Edit, None if can_edit else OFF)]))
+        if not pages:
+            rows.append(FormRow(TEXT, label=ManagerText.Empty))
     actions = [("export", ManagerText.Export, None if pages else OFF)]
     if gid != DEFAULT_GROUP:
         actions.append(("disband", ManagerText.Confirm if view.Confirming("disband") else ManagerText.Disband, None))

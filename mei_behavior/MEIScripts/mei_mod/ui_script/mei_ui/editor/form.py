@@ -35,11 +35,13 @@ from MEIScripts.mei_mod.ui_script.mei_ui.menu.layout import text_width
 from MEIScripts.utils import utilities
 from MEIScripts.utils.text import error_text, native_str
 
-TITLE, TEXT, STEP, CHOICE, EDIT, BUTTONS, TILE, ITEM = "title", "text", "step", "choice", "edit", "buttons", "tile", "item"
+TITLE, TEXT, STEP, CHOICE, EDIT, BUTTONS, TILE, ITEM, CHIPS = (
+    "title", "text", "step", "choice", "edit", "buttons", "tile", "item", "chips"
+)
 LABELED = (STEP, CHOICE, EDIT, ITEM)
 """ 有标签列的几种行 """
 
-HEIGHTS = {TITLE: 13, TEXT: 11}
+HEIGHTS = {TITLE: 13, TEXT: 11, CHIPS: 20}
 ROW_H = EditorConst.RowHeight
 LEFT = 3
 WIDTH = EditorConst.LeftWidth - EditorConst.Pad - 3
@@ -315,6 +317,35 @@ class Form(object):
                 self.__Value(used, row.Text, (right - 2 - suffix_w, y + 2), MUTE)
                 right -= suffix_w + 4
             self.__Value(used, fit(row.Value, right - 2 - (x0 + 18)), (x0 + 18, y + 2), row.Color or VALUE)
+        elif kind == CHIPS:
+            # 一排带物品图标的小方块按钮（配方模式快速切换已有配方，复用意图同按钮池 + 物品渲染池）
+            items = list(row.Item or ())
+            chip_w, chip_h, gap = 21, 18, 2
+            cx = LEFT
+            for idx, (op, text, style) in enumerate(buttons):
+                if cx + chip_w > self.Width + 1:
+                    break
+                bidx = used["b"]
+                writer = self.__Take(used, "b", self.Buttons)
+                if writer is None:
+                    break
+                item = items[idx] if idx < len(items) else None
+                writer.SetPos((cx, y))
+                writer.SetSize("", (chip_w, chip_h))
+                writer.SetText(EditorPath.ButtonLabel, u"" if item is not None else fit(text, chip_w - 2),
+                               DANGER if style == RED else VALUE)
+                writer.SetVisible("/on", style == ON)
+                writer.SetVisible(EditorPath.ButtonMask, style == OFF)
+                writer.SetVisible("", True)
+                if style != OFF:
+                    self.ButtonOps[bidx] = (row.Key, op)
+                if item is not None:
+                    renderer = self.__Take(used, "r", self.Items)
+                    if renderer is not None:
+                        shown = renderer.SetItem("", item)
+                        renderer.SetPos((cx + 2, y + 1))
+                        renderer.SetVisible("", shown)
+                cx += chip_w + gap
 
     def __Edit(self, used, row, pos, edit_keys):
         index = used["e"]

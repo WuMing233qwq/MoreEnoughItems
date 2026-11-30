@@ -99,7 +99,8 @@ def make_recipe(page, recipe, holds, resolve, tag_items, ns=""):  # type: (dict,
     if not any(not ingredient.is_empty() for ingredient in outputs):
         return None
     data = {"uid": None if ns else recipe["id"], "share": ns or None, "page": page["id"], "f": dict(recipe.get("f") or {}),
-            "note": recipe.get("note") or u""}
+            "note": recipe.get("note") or u"", "vars": dict(recipe.get("vars") or {}),
+            "hidden": list(recipe.get("hidden") or ())}
     return UserRecipe(category_id(qualify(ns, page["id"])), groups["in"], outputs, groups["cat"], data=data,
                       recipe_id=recipe_key(qualify(ns, recipe["id"])))
 

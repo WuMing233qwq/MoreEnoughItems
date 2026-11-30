@@ -37,16 +37,19 @@ def register_screen():  # type: () -> bool
     return register(NameConst.NameSpace, EditorConst.ScreenKey, PathConst.EditorScreenClsPath, EditorConst.ScreenDef, LABEL)
 
 
-def OpenMeiEditor(page_id=None, recipe_id=None, item=None, group=None):  # type: (str, str, any, str) -> bool
+def OpenMeiEditor(page_id=None, recipe_id=None, item=None, group=None, mode=None, allow_disabled=False):
+    # type: (str, str, any, str, str, bool) -> bool
     """
-    开编辑器：recipe_id 是改这条配方、item 是给这样物品记一条新配方（产物格先填上它）、page_id 是改这个页面；都不给就是界面模式的第一个页面。
-    group：这一回新建的页面放进哪个分组（从管理器开的时候是选中的那个；不给是默认分组）。
-    不当场压栈、排到下一拍（入口都在按钮 / 点击的回调里）；排上了给 True。自定义配方关着时不开、给 False
+    开统一自定义配方中心（管理 / 界面 / 配方三合一）：
+    - recipe_id：改这条配方；item：给这样物品记一条新配方；page_id：改这个页面；mode="manage"：进入管理视图；
+    - group：选中或新建页面归属的分组；
+    - allow_disabled=True（或 mode="manage"）：关闭「启用自定义配方」时仍允许进入管理视图（整理分组 / 导入导出）
     """
     from .settings import IsUserRecipesEnabled
-    if not IsUserRecipesEnabled():
+    enabled = IsUserRecipesEnabled()
+    if not enabled and not (allow_disabled or mode == "manage"):
         return False
-    request = {"page": page_id, "recipe": recipe_id, "item": item, "group": group}
+    request = {"page": page_id, "recipe": recipe_id, "item": item, "group": group, "mode": mode}
 
     def push():
         from MEIScripts.mei_mod.ui_script.mei_ui.core.screen import push as push_screen

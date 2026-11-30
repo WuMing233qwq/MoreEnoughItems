@@ -158,8 +158,8 @@ class Workspace(object):
             self.Work.SetPos(pos)
             self.Work.SetSize("", size)
 
-    def Show(self, page, editing):  # type: (dict, bool) -> None
-        """ 照这一页的排版建 / 挪积木；editing 为假是预览（不画占位）"""
+    def Show(self, page, editing, raw_vars=False):  # type: (dict, bool, bool) -> None
+        """ 照这一页的排版建 / 挪积木；editing 为假是预览（不画占位、隐藏格真正消失）"""
         self.Page = page
         self.Hovered = -1  # 排版可能变了：光标下那块下一次重新摆
         width, height = draft.area(page)
@@ -170,13 +170,15 @@ class Workspace(object):
             self.Stage.SetSize("", (width, height))
         if self.Buttons is not None:
             self.Buttons.SetPos(layout["buttons"])
-        if self.Painter.Editing != bool(editing):
+        if self.Painter.Editing != bool(editing) or self.Painter.RawVars != bool(raw_vars):
             self.Painter.Editing = bool(editing)
+            self.Painter.RawVars = bool(raw_vars)
             self.Painter.Invalidate()
-        self.Painter.Layout(page.get("blocks") or [], page.get("fields") or [])
+        self.Painter.Layout(page.get("blocks") or [], page.get("fields") or [], page.get("vars") or [])
 
-    def SetContent(self, entries, fields, field_max):  # type: (dict, dict, dict) -> None
-        self.Painter.SetContent(entries, fields, field_max)
+    def SetContent(self, entries, fields, field_max, recipe_vars=None, hidden=None):
+        # type: (dict, dict, dict, dict, any) -> None
+        self.Painter.SetContent(entries, fields, field_max, recipe_vars, hidden)
 
     def SetStatus(self, text, hint=u""):
         if self.Status is not None:

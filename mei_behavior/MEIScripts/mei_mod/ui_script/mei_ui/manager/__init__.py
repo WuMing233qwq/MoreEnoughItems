@@ -51,17 +51,7 @@ def ActiveManager():  # type: () -> any
 
 def OpenManager(group=None):  # type: (str) -> bool
     """
-    开管理器：group 是先选中哪个分组（不给是默认分组）。不当场压栈、排到下一拍（入口都在按钮的回调里）；排上了给 True。
-    已经开着就开不出来（SDK 不让同一个界面压两次）
+    统一入口：转发到合并后的自定义配方中心并停在「管理」视图（启用自定义配方关闭时也可打开）
     """
-    request = {"group": group}
-
-    def push():
-        from MEIScripts.mei_mod.ui_script.mei_ui.core.screen import push as push_screen
-        push_screen(NameConst.NameSpace, ManagerConst.ScreenKey, request, LABEL)
-    try:
-        clientApi.GetEngineCompFactory().CreateGame(clientApi.GetLevelId()).AddTimer(0.0, push)
-    except Exception as e:  # noqa
-        logger.error("[MEI/manager] 打开管理器失败: {}".format(error_text(e)))
-        return False
-    return True
+    from MEIScripts.mei_mod.ui_script.mei_ui.editor import OpenMeiEditor
+    return OpenMeiEditor(group=group, mode="manage", allow_disabled=True)

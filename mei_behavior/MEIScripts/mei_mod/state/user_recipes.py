@@ -82,6 +82,10 @@ MAX_SLOTS = 64
 """ 一条配方的 in / out / cat 各最多几格（物品格一页最多 64 个，第三方装东西的积木另算）"""
 MAX_ALTS = 64
 MAX_FIELDS = 8
+MAX_VARS = 16
+VAR_KEY_LENGTH = 24
+VAR_LABEL_LENGTH = 24
+VAR_VALUE_LENGTH = 128
 NAME_LENGTH = 48
 NOTE_LENGTH = 256
 TAG_LENGTH = 64
@@ -195,6 +199,132 @@ def normalize_entry(entry):  # type: (any) -> dict or None
     return item
 
 
+def _var_key(value):  # type: (any) -> str or None
+    """ 自定义变量的键名：非空 ASCII，只收字母数字与下划线，不超过 VAR_KEY_LENGTH """
+    value = _ident(value)
+    if not value or len(value) > VAR_KEY_LENGTH or not all(char.isalnum() or char == "_" for char in value):
+        return None
+    return value
+
+
+def slot_key(role, number):  # type: (str, int) -> str
+    """ 一格的角色编号键（隐藏格表用）：如 in:0 / out:2 / cat:0 """
+    return "{}:{}".format(role, int(number))
+
+
+def parse_slot_key(value):  # type: (any) -> tuple or None
+    """ 解析角色编号键 -> (role, number)；不合法给 None """
+    value = _ident(value)
+    if not value or ":" not in value:
+        return None
+    role, raw_num = value.split(":", 1)
+    if role not in ROLES or not raw_num.isdigit():
+        return None
+    number = int(raw_num)
+    if not (0 <= number < MAX_SLOTS):
+        return None
+    return role, number
+
+
+def normalize_vars_def(raw):  # type: (any) -> list
+    """ 页面自定义变量定义列表：[{"k", "label", "def"}]（按 k 去重，最多 MAX_VARS 个）"""
+    if not isinstance(raw, list):
+        return []
+    result, seen = [], set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        key = _var_key(item.get("k"))
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        label = _text(item.get("label"), VAR_LABEL_LENGTH) or key.decode("ascii")
+        default = _text(item.get("def"), VAR_VALUE_LENGTH)
+        result.append({"k": key, "label": label, "def": default})
+        if len(result) >= MAX_VARS:
+            break
+    return result
+
+
+def normalize_vars_values(raw):  # type: (any) -> dict
+    """ 配方级变量覆盖值：{k: unicode}（最多 MAX_VARS 个）"""
+    if not isinstance(raw, dict):
+        return {}
+    result = {}
+    for raw_key, raw_val in raw.items():
+        key = _var_key(raw_key)
+        if not key:
+            continue
+        result[key] = _text(raw_val, VAR_VALUE_LENGTH)
+        if len(result) >= MAX_VARS:
+            break
+    return result
+
+
+def normalize_hidden(raw):  # type: (any) -> list
+    """ 配方隐藏格列表：去重并排序后的 ["in:0", "out:2", ...] """
+    if not isinstance(raw, (list, tuple, set)):
+        return []
+    seen = set()
+    for item in raw:
+        parsed = parse_slot_key(item)
+        if parsed is not None:
+            seen.add(slot_key(parsed[0], parsed[1]))
+    return sorted(seen)
+
+
+def interpolate_text(text, page_vars=None, recipe_vars=None, raw=False, fallback_token=False):
+    # type: (any, list, dict, bool, bool) -> unicode
+    """
+    把文字里的 {变量键}（或唯一的 {变量显示名}）换成该条配方的变量值（未填写时回退页面变量默认值，仍空则替成空串）；
+    raw=True 时保留占位符原样；fallback_token=True 时空值保留原占位符（编辑态便于定位未填变量）
+    """
+    if not isinstance(text, basestring):
+        return u""
+    result = text if isinstance(text, unicode) else text.decode("utf-8", "replace")
+    if raw or u"{" not in result:
+        return result
+    values = recipe_vars if isinstance(recipe_vars, dict) else {}
+    defaults = {}
+    labels = {}
+    order = []
+    for item in (page_vars or ()):
+        if isinstance(item, dict) and item.get("k"):
+            key = _var_key(item.get("k"))
+            if key and key not in defaults:
+                defaults[key] = _text(item.get("def"), VAR_VALUE_LENGTH)
+                labels[key] = _text(item.get("label"), VAR_LABEL_LENGTH)
+                order.append(key)
+    for key in values:
+        vkey = _var_key(key)
+        if vkey and vkey not in defaults:
+            defaults[vkey] = u""
+            order.append(vkey)
+    # 同时支持 {显示名} 别名（仅当显示名与所有变量键不冲突且在显示名中唯一时）
+    known_keys = set(k.decode("ascii") for k in order)
+    label_counts = {}
+    for key in order:
+        lbl = labels.get(key)
+        if lbl and lbl not in known_keys:
+            label_counts[lbl] = label_counts.get(lbl, 0) + 1
+    for key in order:
+        override = values.get(key)
+        shown = _text(override, VAR_VALUE_LENGTH) if override is not None else u""
+        if not shown:
+            shown = defaults.get(key, u"")
+        tokens = [u"{" + key.decode("ascii") + u"}"]
+        lbl = labels.get(key)
+        if lbl and label_counts.get(lbl) == 1:
+            tokens.append(u"{" + lbl + u"}")
+        for token in tokens:
+            if token not in result:
+                continue
+            if not shown and fallback_token:
+                continue
+            result = result.replace(token, shown)
+    return result
+
+
 def normalize_recipe(recipe):  # type: (any) -> dict or None
     """ 一条配方：没有 Id、没有页面的给 None；别的规整过，看不懂的键原样留着 """
     if not isinstance(recipe, dict):
@@ -215,11 +345,13 @@ def normalize_recipe(recipe):  # type: (any) -> dict or None
     result["f"] = dict((key, value) for key, value in ((_ident(k), _number(v)) for k, v in fields.items())
                        if key and value is not None) if isinstance(fields, dict) else {}
     result["note"] = _text(recipe.get("note"), NOTE_LENGTH)
+    result["vars"] = normalize_vars_values(recipe.get("vars"))
+    result["hidden"] = normalize_hidden(recipe.get("hidden"))
     return result
 
 
-RECIPE_KEYS = ("id", "page", "in", "out", "cat", "f", "note")
-PAGE_KEYS = ("id", "name", "stations", "station", "icon", "w", "h", "fields", "blocks")
+RECIPE_KEYS = ("id", "page", "in", "out", "cat", "f", "note", "vars", "hidden")
+PAGE_KEYS = ("id", "name", "stations", "station", "icon", "w", "h", "fields", "vars", "blocks")
 """ 自己认得、会逐项规整的键；别的键原样留着，但太深、太大的丢掉 """
 
 RENAMED_BLOCKS = {"mei:tank": "mei:slot"}
@@ -295,6 +427,7 @@ def normalize_page(page):  # type: (any) -> dict or None
         if field and field not in fields:
             fields.append(field)
     result["fields"] = fields[:MAX_FIELDS]
+    result["vars"] = normalize_vars_def(page.get("vars"))
     blocks = page.get("blocks") if isinstance(page.get("blocks"), list) else []
     result["blocks"] = []
     for block in blocks[:MAX_BLOCKS]:

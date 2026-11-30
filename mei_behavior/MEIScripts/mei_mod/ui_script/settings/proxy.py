@@ -19,8 +19,10 @@
 import mod.client.extraClientApi as clientApi
 
 from MEIScripts.constants import mod_info
+from MEIScripts.constants.ui import SettingsConst, SettingsPath
 from MEIScripts.mei_mod.state import SettingsManager
 from MEIScripts.mei_mod.ui_script.proxy.base import ScreenProxy
+from MEIScripts.utils.binder import ScreenBinder
 from MEIScripts.utils.lang import localize
 from MEIScripts.utils.log import logger
 from MEIScripts.utils.text import error_text, native_str
@@ -34,20 +36,20 @@ SLIDER_FLAGS = getattr(ViewBinder, "BF_SliderChanged", 0) | getattr(ViewBinder, 
 """ 官方绑定类型表里没列这两个，取不到时滑条只显示不响应 """
 
 
-class SettingsProxy(ScreenProxy):
+class SettingsBinder(object):
     """
-    原版设置页的代理，给 MEI 分栏里的每个设置项挂绑定
+    MEI 设置项的绑定器：把所有设置项（开关、滑条、选项、按钮、快捷键）以及分栏切换绑定到任意 ScreenNode 上。
+    独立设置中心（SettingsScreen）与旧代理入口共用同一套绑定逻辑
     """
 
-    def __init__(self, screen_name, screen_node):
-        ScreenProxy.__init__(self, screen_name, screen_node)
+    def __init__(self, screen_node, bindings=None, initial_tab=None):
+        self.ScreenNode = screen_node
+        self.Bindings = bindings if bindings is not None else ScreenBinder(screen_node)
         self.Pending = {}  # type: dict  # 拖动中的滑条位置，松手才提交
         self.Failed = set()  # type: set  # 报过错的绑定名，免得每帧刷日志
-        self._ready = True
+        self.ActiveTab = initial_tab if initial_tab in SettingsConst.Tabs else SettingsConst.Tabs[0]
 
-    def OnCreate(self):
-        if not getattr(self, "_ready", False):
-            return
+    def BindAll(self):
         self.Bindings.Bind(self._Safe(names.ENABLED, lambda: True, True), ViewBinder.BF_BindBool, names.ENABLED)
         self.Bindings.Bind(
             self._Safe(names.DEGRADED, SettingsManager.IsDegraded, False), ViewBinder.BF_BindBool, names.DEGRADED)
@@ -55,6 +57,8 @@ class SettingsProxy(ScreenProxy):
         self.Bindings.Bind(self._Safe(names.EDITOR, self.EditorInfo, ""), ViewBinder.BF_BindString, names.EDITOR)
         self.Bindings.Bind(
             self._Safe(names.EDITOR_ENABLED, self.EditorEnabled, False), ViewBinder.BF_BindBool, names.EDITOR_ENABLED)
+        for tab in SettingsConst.Tabs:
+            self._BindTab(tab)
         binders = {"toggle": self._BindToggle, "slider": self._BindSlider,
                    "choice": self._BindSlider, "action": self._BindAction, "keybind": self._BindKey}
         for spec in SettingsManager.GetSpecs():
@@ -66,10 +70,9 @@ class SettingsProxy(ScreenProxy):
                 binder(spec)
             except Exception as e:  # noqa  一项挂不上不该带走整页
                 logger.error("[MEI/settings] {} 的绑定没挂上: {}".format(spec.Key, error_text(e)))
+        self.SyncTabVisuals()
 
-    def OnDestroy(self):
-        if not getattr(self, "_ready", False):
-            return
+    def UnbindAll(self):
         self.Pending.clear()
         # 正在录键就放弃（关了设置页再按的键不该存进去）
         from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys import manager as hotkeys
@@ -80,8 +83,39 @@ class SettingsProxy(ScreenProxy):
         except Exception as e:  # noqa  屏幕已在销毁，解绑失败无所谓
             logger.warn("[MEI/settings] 解绑失败: {}".format(error_text(e)))
 
+    def SetTab(self, tab):  # type: (str) -> None
+        if tab not in SettingsConst.Tabs or tab == self.ActiveTab:
+            return
+        from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys import manager as hotkeys
+        hotkeys.CancelCapture()
+        self.ActiveTab = tab
+        self.SyncTabVisuals()
+
+    def SyncTabVisuals(self):
+        """ 同步左栏页签按钮的选中高亮条（两个方向都显式写）"""
+        if self.ScreenNode is None or not hasattr(self.ScreenNode, "GetBaseUIControl"):
+            return
+        for tab in SettingsConst.Tabs:
+            control = self.ScreenNode.GetBaseUIControl(SettingsPath.TabButton.format(tab) + SettingsPath.TabOn)
+            if control is not None:
+                try:
+                    control.SetVisible(tab == self.ActiveTab, False)
+                except Exception:  # noqa
+                    pass
+
     # 各类设置项的绑定
 # ======================================================================================================================
+    def _BindTab(self, tab):
+        vis = names.tab_visible(tab)
+        btn = names.tab_button(tab)
+
+        def clicked(_args):
+            self.SetTab(tab)
+            return ViewRequest.Refresh
+
+        self.Bindings.Bind(self._Safe(vis, lambda t=tab: self.ActiveTab == t, False), ViewBinder.BF_BindBool, vis)
+        self.Bindings.Bind(clicked, ViewBinder.BF_ButtonClickUp, btn)
+
     def _BindToggle(self, spec):
         key = spec.Key
 
@@ -136,7 +170,7 @@ class SettingsProxy(ScreenProxy):
             SettingsManager.Run(key)
             return ViewRequest.Refresh
 
-        self.Bindings.Bind(pressed, ViewBinder.BF_InteractButtonClick, names.button_pressed(key))
+        self.Bindings.Bind(pressed, ViewBinder.BF_ButtonClickUp, names.button_pressed(key))
 
     def _BindKey(self, spec):
         """
@@ -155,8 +189,8 @@ class SettingsProxy(ScreenProxy):
             SettingsManager.Reset(key)
             return ViewRequest.Refresh
 
-        self.Bindings.Bind(pressed, ViewBinder.BF_InteractButtonClick, names.button_pressed(key))
-        self.Bindings.Bind(reset, ViewBinder.BF_InteractButtonClick, names.key_reset(key))
+        self.Bindings.Bind(pressed, ViewBinder.BF_ButtonClickUp, names.button_pressed(key))
+        self.Bindings.Bind(reset, ViewBinder.BF_ButtonClickUp, names.key_reset(key))
         text = names.key_text(key)
         self.Bindings.Bind(self._Safe(text, lambda: hotkeys.KeyText(key), ""), ViewBinder.BF_BindString, text)
 
@@ -180,7 +214,7 @@ class SettingsProxy(ScreenProxy):
         ])
 
     def EditorInfo(self):  # type: () -> str
-        """ 「编辑器」页：做了几个页面、几条配方；自定义配方关着时写它们都不出现（mei_ui/editor/settings.py）"""
+        """ 「自定义配方」页：做了几个页面、几条配方；自定义配方关着时写它们都不出现（mei_ui/editor/settings.py）"""
         from MEIScripts.mei_mod.state import UserRecipeManager
         pages, recipes = UserRecipeManager.Counts()
         key = "options.mei.editor.info" if self.EditorEnabled() else "options.mei.editor.off"
@@ -188,7 +222,7 @@ class SettingsProxy(ScreenProxy):
 
     @staticmethod
     def EditorEnabled():  # type: () -> bool
-        """ 「编辑器」页：自定义配方开着没有（关着时编辑器那两行灰着）"""
+        """ 「自定义配方」页：自定义配方开着没有（关着时二级菜单开关灰着）"""
         from MEIScripts.mei_mod.ui_script.mei_ui.editor.settings import IsUserRecipesEnabled
         return IsUserRecipesEnabled()
 
@@ -203,3 +237,42 @@ class SettingsProxy(ScreenProxy):
                     logger.error("[MEI/settings] 绑定 {} 取值失败: {}".format(name, error_text(e)))
                 return fallback
         return safe
+
+
+class SettingsProxy(ScreenProxy):
+    """
+    设置绑定代理壳（兼容旧探针与直接以 ScreenProxy 形式挂载的场景，内部复用 SettingsBinder）
+    """
+
+    def __init__(self, screen_name, screen_node):
+        ScreenProxy.__init__(self, screen_name, screen_node)
+        self.Binder = SettingsBinder(screen_node, self.Bindings)
+        self.Pending = self.Binder.Pending
+        self.Failed = self.Binder.Failed
+        self._ready = True
+
+    def OnCreate(self):
+        if not getattr(self, "_ready", False):
+            return
+        self.Binder.BindAll()
+
+    def OnDestroy(self):
+        if not getattr(self, "_ready", False):
+            return
+        self.Binder.UnbindAll()
+
+    def Text(self, key):
+        return self.Binder.Text(key)
+
+    def ValueText(self, spec, value):
+        return self.Binder.ValueText(spec, value)
+
+    def AboutText(self):
+        return self.Binder.AboutText()
+
+    def EditorInfo(self):
+        return self.Binder.EditorInfo()
+
+    @staticmethod
+    def EditorEnabled():
+        return SettingsBinder.EditorEnabled()

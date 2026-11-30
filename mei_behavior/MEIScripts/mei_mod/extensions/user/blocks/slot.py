@@ -39,6 +39,7 @@ class SlotBlock(BlockType):
 
     TEMPLATE = {("size", ""): (20, 20), ("item", "/renderer"): None, ("text", "/hint"): "", ("text", "/count"): "",
                 ("visible", "/cat"): False, ("visible", "/chance"): False, ("visible", "/multi"): False,
+                ("visible", "/hidden_mark"): False, ("alpha", "/bg"): 1.0,
                 ("hover", "/btn/hover/hover_text"): ""}
 
     def __init__(self):
@@ -47,7 +48,10 @@ class SlotBlock(BlockType):
 
     def Paint(self, view):
         stack = view.Stack
+        dim = bool(view.Hidden and view.Editing)
+        view.SetAlpha("/bg", 0.35 if dim else 1.0)
+        view.SetVisible("/hidden_mark", dim)
         view.SetItem("/renderer", stack)
-        view.SetText("/hint", view.Label if (stack is None and view.Editing) else "")
+        view.SetText("/hint", u"" if dim else (view.Label if (stack is None and view.Editing) else ""))
         view.SetText("/count", short_count(view.Amount) if stack is not None else "")
         paint_marks(view)
