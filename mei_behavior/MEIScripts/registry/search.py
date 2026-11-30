@@ -200,24 +200,92 @@ class __ItemSearchIndex(object):  # noqa
         按实例记、不按 (ItemId, AuxValue)：附魔书、烟花这些同一个 id、aux 靠 userData 区分的，悬停文字各不一样。
         值里留着物品本身、取的时候核对是同一个实例（留着引用，这个 id 就不会被别的对象占用）
         """
+        self._indexed_names = set()  # type: set  # 当前 _engine 中已索引的精确名字集合（支持增量补建）
+        self._indexed_engine = None  # type: any  # 记录上次建表时的引擎实例，被外部替换时自动全量重建
+        self._pending_names = []  # type: list  # 后台分片同步队列（TickSync 消费）
+        self._pending_version = -1  # type: int
+        self._ns_cache = {}  # type: dict  # ItemId -> 命名空间 unicode（纯函数缓存，版本变化不失效但 Clear 清空）
+
+    def __CanDelta(self, name_set):  # type: (set) -> bool
+        """ 引擎实例与计数一致且旧集合是新集合子集时，仅增量追加新增名字 """
+        if self._engine is not self._indexed_engine:
+            return False
+        count_fn = getattr(self._engine, "Count", None)
+        if not callable(count_fn) or count_fn() != len(self._indexed_names):
+            return False
+        return self._indexed_names.issubset(name_set)
 
     def Rebuild(self, items=None):  # type: (list or None) -> int
         """
-        重建索引，返回索引到的名字条数；items 省略时取全部物品 —— 藏着的也收（物品栏选了「隐藏物品」时要搜得到），
-        平时的结果里再滤掉（__ByName）
+        重建或增量更新索引，返回索引到的名字条数；items 省略时取全部物品 —— 藏着的也收（物品栏选了「隐藏物品」时要搜得到），
+        平时的结果里再滤掉（__ByName）。若仅新增名字或分组版本变动但名字未删，则仅增量追加新名字避免全量卡顿
         """
         if items is None:
             items = ItemManager.GetItems()
         # 空名字要滤掉: Item.Info 取不到时会静默降级成空 ItemInfo(item.py:294),
         # 空条目喂进搜索引擎会变成一个能被任意查询命中的垃圾结果
         names = dedupe([item.Info.ItemName for item in items if item.Info.ItemName])
-        self._engine.Clear()
-        self._engine.Add(names)
+        name_set = set(names)
+        if self.__CanDelta(name_set):
+            added = [name for name in names if name not in self._indexed_names]
+            if added:
+                self._engine.Add(added)
+                self._indexed_names.update(added)
+            delta_mode = True
+        else:
+            self._engine.Clear()
+            self._engine.Add(names)
+            self._indexed_names = name_set
+            self._indexed_engine = self._engine
+            added = names
+            delta_mode = False
+        self._pending_names = []
+        self._pending_version = -1
         self._count = len(names)
         self._version = ItemManager.Version()
         self._texts.clear()
-        logger.info("[MEI/search] 索引重建完成, {} 个名字 / {} 个物品".format(self._count, len(items)))
+        if not delta_mode or added:
+            logger.info("[MEI/search] 索引{}完成, {} 个名字 / {} 个物品".format(
+                "增量更新" if delta_mode else "重建", self._count, len(items)))
         return self._count
+
+    def TickSync(self, batch=80):  # type: (int) -> int
+        """
+        客户端主循环低开销后台同步：物品表版本未变时仅做一次整数比较；
+        版本变更后按每拍 batch 条增量追加（或删减时分批重建），避免玩家首次搜索时主线程阻塞
+        """
+        version = ItemManager.Version()
+        if self._version == version and not self._pending_names:
+            return 0
+        if self._pending_version != version:
+            items = ItemManager.GetItems()
+            names = dedupe([item.Info.ItemName for item in items if item.Info.ItemName])
+            name_set = set(names)
+            if self.__CanDelta(name_set):
+                self._pending_names = [name for name in names if name not in self._indexed_names]
+                if not self._pending_names:
+                    self._count = len(names)
+                    self._version = version
+                    self._pending_version = -1
+                    self._texts.clear()
+                    return 0
+            else:
+                self._engine.Clear()
+                self._indexed_names = set()
+                self._indexed_engine = self._engine
+                self._pending_names = list(names)
+            self._pending_version = version
+        chunk = self._pending_names[:batch]
+        del self._pending_names[:batch]
+        if chunk:
+            self._engine.Add(chunk)
+            self._indexed_names.update(chunk)
+        if not self._pending_names:
+            self._count = len(self._indexed_names)
+            self._version = version
+            self._pending_version = -1
+            self._texts.clear()
+        return len(chunk)
 
     def Search(self, query, include_hidden=False):  # type: (str, bool) -> list
         """
@@ -225,7 +293,7 @@ class __ItemSearchIndex(object):  # noqa
         段里有比名字的项（`铁|金`）就按它们的名次往前排。只打了前缀（还在输入）时给全部。索引过期会先自愈。
         include_hidden：藏着的物品也要（物品栏选了「隐藏物品」这类加法筛选时）
         """
-        if self._version != ItemManager.Version():
+        if self._version != ItemManager.Version() or self._pending_names:
             self.Rebuild()
         if not self._count:
             return []
@@ -250,6 +318,11 @@ class __ItemSearchIndex(object):  # noqa
         self._engine.Clear()
         self._count = 0
         self._texts.clear()
+        self._indexed_names.clear()
+        self._indexed_engine = None
+        self._pending_names = []
+        self._pending_version = -1
+        self._ns_cache.clear()
         # 版本号也要清: 否则下次 Search 看版本没变, 会认为空索引是最新的
         self._version = -1
 
@@ -295,8 +368,18 @@ class __ItemSearchIndex(object):  # noqa
             # 藏着的也算进名次：比的只是候选里的物品，候选本来就按 include_hidden 取过了
             return dict((id(item), rank) for rank, item in enumerate(self.__ByName(term.Text, True)))
         if term.Kind == KIND_NAMESPACE:
-            spaces = _fuzzy(term.Text, dict((space, space) for space in set(_namespace(item) for item in universe)))
-            return set(id(item) for item in universe if _namespace(item) in spaces)
+            ns_cache = self._ns_cache
+            all_spaces = {}
+            for item in universe:
+                raw_id = item.ItemId
+                space = ns_cache.get(raw_id)
+                if space is None:
+                    space = _namespace(item)
+                    ns_cache[raw_id] = space
+                if space not in all_spaces:
+                    all_spaces[space] = space
+            spaces = _fuzzy(term.Text, all_spaces)
+            return set(id(item) for item in universe if ns_cache[item.ItemId] in spaces)
         full = u":" in term.Text
         return _fuzzy(term.Text, dict((id(item), _id_text(item, full)) for item in universe))
 

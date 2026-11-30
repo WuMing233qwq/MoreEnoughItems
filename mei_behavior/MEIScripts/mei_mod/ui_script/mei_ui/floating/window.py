@@ -21,6 +21,7 @@ from mod_log import logger
 
 from MEIScripts.constants.ui import FloatConst, UiPathConst
 from MEIScripts.mei_mod.state import PrefsManager
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import default_fraction, delta_of, fraction_of, room_of
 from MEIScripts.utils.text import error_text
 
@@ -74,7 +75,7 @@ class FloatWindow(object):
             self.SetActive(name, False)
         slot = main.GetUIControl(UiPathConst.FloatQuerySlot)
         if slot is not None:
-            slot.SetVisible(touch)
+            show_later(slot, touch, getattr(main, "ScreenNode", None))
             slot.SetFullSize("x", {"absoluteValue": FloatConst.QuerySlotWidth if touch else 0})
         window = main.GetUIControl(UiPathConst.FloatWindow)
         if window is not None:
@@ -85,7 +86,10 @@ class FloatWindow(object):
         self.__PlaceTicks = 0
         self.Visible = False
 
-    def Show(self, on):  # type: (bool) -> None
+    def ShowDeferred(self, on):  # type: (bool) -> None
+        self.Show(on, defer=True)
+
+    def Show(self, on, defer=False):  # type: (bool, bool) -> None
         """ 显示 / 藏起来。藏之前记一下位置；从藏着到显示才照记下的摆（一直显示着就不动，免得和手指抢）"""
         window = self.MainNode.GetUIControl(UiPathConst.FloatWindow)
         if window is None:
@@ -93,7 +97,10 @@ class FloatWindow(object):
         if self.Visible and not on:
             self.Save()
         was = self.Visible
-        window.SetVisible(on)
+        if defer:
+            show_later(window, on, getattr(self.MainNode, "ScreenNode", None))
+        else:
+            window.SetVisible(on)
         self.Visible = on
         if on and not was:
             self.__PlaceTicks = FloatConst.PlaceTicks

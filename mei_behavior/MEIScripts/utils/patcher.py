@@ -27,6 +27,22 @@ def _engine_logger():  # type: () -> any
     return getattr(mod_log, "engine_logger", None)
 
 
+def _noop(*_args, **_kwargs):
+    return None
+
+
+def mute_engine_info():  # type: () -> tuple
+    """ 轻量可重入静音引擎 logger.info，返回 (target, raw_fn) 供 finally 还原 """
+    target = _engine_logger()
+    if target is None:
+        return None, None
+    raw = getattr(target, "info", None)
+    if raw is None or raw is _noop:
+        return None, None
+    target.info = _noop
+    return target, raw
+
+
 class LogPatcher(object):
     """ 通过上下文管理器来屏蔽log处理 可以屏蔽log输出 以及优化执行耗时；取不到引擎的 logger 时什么都不做 """
     def __init__(self):

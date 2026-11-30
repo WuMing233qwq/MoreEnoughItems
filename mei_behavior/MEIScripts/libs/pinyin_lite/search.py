@@ -44,14 +44,55 @@ INITIALS2 = (u"zh", u"ch", u"sh")
 
 _LETTERS = re.compile(u"^[a-z]+$")
 _EMPTY = frozenset()
+_INITIALS_CACHE = {}
+
+
+def _add_substrings(found, text, max_len):  # type: (set, unicode, int) -> None
+    """ 把一串字里所有不长于 max_len 的连续片段加入 found """
+    size = len(text)
+    add = found.add
+    for start in range(size):
+        end_lim = start + max_len
+        if end_lim > size:
+            end_lim = size
+        for end in range(start + 1, end_lim + 1):
+            add(text[start:end])
+
+
+def _combos_capped(units, limit):  # type: (list, int) -> int
+    """ 候选笛卡尔积大小，超过 limit 即早停返回 limit + 1 """
+    total = 1
+    for unit in units:
+        n = len(unit)
+        if n > 1:
+            total *= n
+            if total > limit:
+                return limit + 1
+    return total
 
 
 def expand(units, limit=MAX_PATHS):  # type: (list, int) -> list
     """ 每段挑一个候选拼成一串的全部拼法：第一个全取第一个候选，其后按换掉的段数从少到多，最多 limit 种 """
     base = [unit[0] for unit in units]
-    paths = [u"".join(base)]
+    first = u"".join(base)
     poly = [index for index, unit in enumerate(units) if len(unit) > 1]
-    seen = set(paths)
+    if not poly:
+        return [first]
+    if len(poly) == 1:
+        idx = poly[0]
+        paths = [first]
+        seen = {first}
+        for pick in units[idx][1:]:
+            base[idx] = pick
+            path = u"".join(base)
+            if path not in seen:
+                seen.add(path)
+                paths.append(path)
+                if len(paths) >= limit:
+                    break
+        return paths
+    paths = [first]
+    seen = {first}
     for size in range(1, len(poly) + 1):
         for chosen in _choose(poly, size):
             for picks in _product([units[index][1:] for index in chosen]):
@@ -71,17 +112,20 @@ def expand(units, limit=MAX_PATHS):  # type: (list, int) -> list
 def substrings(text, max_len):  # type: (unicode, int) -> set
     """ 一串字里所有不长于 max_len 的连续片段 """
     found = set()
-    size = len(text)
-    for start in range(size):
-        for end in range(start + 1, min(start + max_len, size) + 1):
-            found.add(text[start:end])
+    _add_substrings(found, text, max_len)
     return found
 
 
 def windows(units, max_len):  # type: (list, int) -> set
     """ 各种拼法里所有不长于 max_len 的连续片段（只在片段跨过的几段里分叉，不展开整串）"""
-    if all(len(unit) == 1 for unit in units):
+    combos = _combos_capped(units, MAX_PATHS)
+    if combos == 1:
         return substrings(u"".join(unit[0] for unit in units), max_len)
+    if combos <= MAX_PATHS:
+        found = set()
+        for path in expand(units, MAX_PATHS):
+            _add_substrings(found, path, max_len)
+        return found
     found = set()
     count = len(units)
     for start in range(count):
@@ -245,23 +289,38 @@ def _aligned_from(query, qi, units, si, failed):  # type: (unicode, int, list, i
         return si
     if si >= len(units) or (qi, si) in failed:
         return 0
+    first = query[qi]
     rest = query[qi:]
+    rest_len = len(rest)
     for syllable in units[si]:
-        if not syllable:
+        if not syllable or syllable[0] != first:
             continue
-        if len(rest) >= 2 and syllable.startswith(rest):
+        if rest_len >= 2 and syllable.startswith(rest):
             return si + 1  # 最后一个字：读音前缀（或整个读音）把剩下的吃完
-        for take in (syllable, syllable[:2] if syllable[:2] in INITIALS2 else None, syllable[0]):
-            if take and rest.startswith(take):
-                end = _aligned_from(query, qi + len(take), units, si + 1, failed)
-                if end:
-                    return end
+        if rest.startswith(syllable):
+            end = _aligned_from(query, qi + len(syllable), units, si + 1, failed)
+            if end:
+                return end
+        if rest_len >= 2 and syllable[:2] in INITIALS2 and rest.startswith(syllable[:2]):
+            end = _aligned_from(query, qi + 2, units, si + 1, failed)
+            if end:
+                return end
+        end = _aligned_from(query, qi + 1, units, si + 1, failed)
+        if end:
+            return end
     failed.add((qi, si))
     return 0
 
 
 def _aligned(query, units):  # type: (unicode, list) -> tuple or None
     """ 从名字里任意一个字起按字对齐吃完 query：返回 (起头的字, 吃到第几个字)，从前往后试第一个成的；吃不完给 None """
+    if len(query) == 1:
+        ch = query[0]
+        for start, unit in enumerate(units):
+            for syllable in unit:
+                if syllable and syllable[0] == ch:
+                    return start, start + 1
+        return None
     for start in range(len(units)):
         end = _aligned_from(query, 0, units, start, set())
         if end:
@@ -293,29 +352,41 @@ def _aligned_keys(units):  # type: (list) -> tuple
 
 def _initials(found):  # type: (tuple) -> tuple
     """ 几个读音的首字母，去重、保持先后 """
+    cached = _INITIALS_CACHE.get(found)
+    if cached is not None:
+        return cached
     result = []
     for reading in found:
-        if reading[0] not in result:
-            result.append(reading[0])
-    return tuple(result)
+        ch = reading[0]
+        if ch not in result:
+            result.append(ch)
+    res = tuple(result)
+    _INITIALS_CACHE[found] = res
+    return res
 
 
 class _Entry(object):
     """
     一条被索引的字：原样的对象、小写的字，各段的读音候选与展开好的几种拼法
     """
-    __slots__ = ("Item", "Name", "Text", "Units", "Initials", "Paths", "Letters")
+    __slots__ = ("Item", "Name", "Text", "Units", "PrimaryUnits", "Initials", "Paths", "Letters",
+                 "UnitCombos", "InitialCombos")
 
     def __init__(self, item):
         self.Item = item
         self.Name = to_unicode(item)  # type: unicode
         self.Text = self.Name.lower()  # type: unicode
-        units, initials = [], []
+        units, primary, initials = [], [], []
         for seg, found in segments(self.Text):
-            units.append(found or (seg,))
+            u = found or (seg,)
+            units.append(u)
+            primary.append((u[0],))
             initials.append(_initials(found) if found else (seg,))
         self.Units = units  # type: list  # 每段的候选：有读音的字是它的全部读音，其余是那一截原文
+        self.PrimaryUnits = primary  # type: list  # 仅保留每段主读音，避免严匹配高频切片
         self.Initials = initials  # type: list  # 每段的首字母候选，其余那一截原样
+        self.UnitCombos = _combos_capped(units, MAX_PATHS)
+        self.InitialCombos = _combos_capped(initials, MAX_PATHS)
         self.Paths = expand(units)  # type: list  # 连起来的拼音，[0] 是全取主读音的
         self.Letters = expand(initials)  # type: list  # 首字母串，[0] 是全取主读音的
 
@@ -337,24 +408,68 @@ class PinyinIndex(object):
 
     def Add(self, items):  # type: (list) -> None
         """ 加一批字（str 或 unicode）；Search 返回的就是这里给的对象 """
+        entries = self.__Entries
+        pinyin_idx = self.__Pinyin
+        letter_idx = self.__Letters
+        text_idx = self.__Text
+        heads_idx = self.__Heads
+        starts_idx = self.__Starts
+        pairs_idx = self.__Pairs
         for item in items:
             entry = _Entry(item)
-            doc = len(self.__Entries)
-            self.__Entries.append(entry)
+            doc = len(entries)
+            entries.append(entry)
             heads = set(reading[0] for reading in entry.Units[0] if reading) if entry.Units else ()
             starts, pairs = _aligned_keys(entry.Units)
-            for index, keys in ((self.__Pinyin, windows(entry.Units, MAX_PINYIN_LEN)),
-                                (self.__Letters, windows(entry.Initials, MAX_PINYIN_LEN)),
-                                (self.__Text, substrings(entry.Text, MAX_TEXT_LEN)),
-                                (self.__Heads, heads),
-                                (self.__Starts, starts),
-                                (self.__Pairs, pairs)):
-                for key in keys:
-                    bucket = index.get(key)
-                    if bucket is None:
-                        index[key] = {doc}
-                    else:
-                        bucket.add(doc)
+            if entry.UnitCombos <= MAX_PATHS:
+                pinyin_keys = set()
+                for path in entry.Paths:
+                    _add_substrings(pinyin_keys, path, MAX_PINYIN_LEN)
+            else:
+                pinyin_keys = windows(entry.Units, MAX_PINYIN_LEN)
+            if entry.InitialCombos <= MAX_PATHS:
+                letter_keys = set()
+                for path in entry.Letters:
+                    _add_substrings(letter_keys, path, MAX_PINYIN_LEN)
+            else:
+                letter_keys = windows(entry.Initials, MAX_PINYIN_LEN)
+            text_keys = substrings(entry.Text, MAX_TEXT_LEN)
+            for key in pinyin_keys:
+                bucket = pinyin_idx.get(key)
+                if bucket is None:
+                    pinyin_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
+            for key in letter_keys:
+                bucket = letter_idx.get(key)
+                if bucket is None:
+                    letter_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
+            for key in text_keys:
+                bucket = text_idx.get(key)
+                if bucket is None:
+                    text_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
+            for key in heads:
+                bucket = heads_idx.get(key)
+                if bucket is None:
+                    heads_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
+            for key in starts:
+                bucket = starts_idx.get(key)
+                if bucket is None:
+                    starts_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
+            for key in pairs:
+                bucket = pairs_idx.get(key)
+                if bucket is None:
+                    pairs_idx[key] = {doc}
+                else:
+                    bucket.add(doc)
 
     def Search(self, query, min_score=0.0):  # type: (any, float) -> list
         """
@@ -507,7 +622,7 @@ class PinyinIndex(object):
         """
         if not entry.Units:
             return 0.0
-        hit = _aligned(part, [unit[:1] for unit in entry.Units])
+        hit = _aligned(part, entry.PrimaryUnits)
         rare = False
         if hit is None and len(entry.Paths) > 1:
             hit = _aligned(part, entry.Units)

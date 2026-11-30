@@ -218,6 +218,8 @@ class MainSys(ClientSystem):
         self.ItemSync.Poll()
         # 扩展的每帧节拍(vanilla 用它推进全量配方扫描); 没有扩展要跑时是空转
         ExtensionLoader.Tick()
+        # 物品表变更后后台增量同步搜索索引（无变更时仅一次整数比较）
+        ItemSearchIndex.TickSync()
         self.Channel.Tick()
         # 共享的本地分组改了：到点自动上传（只看版本号，没变是一次比较）
         ShareClient.Tick()

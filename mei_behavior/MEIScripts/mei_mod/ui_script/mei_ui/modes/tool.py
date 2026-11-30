@@ -34,6 +34,7 @@ from MEIScripts.common.classes.types import ItemStack
 from MEIScripts.constants.texts import ModeText
 from MEIScripts.constants.ui import ModeConst, UiPathConst
 from MEIScripts.mei_mod.ui_script.controls.item.panel import render_args
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
 from MEIScripts.mei_mod.ui_script.proxy.focus.search import control_rect
 from MEIScripts.utils.binder import ScreenBinder
 from MEIScripts.utils.log import logger
@@ -81,7 +82,7 @@ class ToolHost(object):
         self.__Pending = None
         self.Painted = -1
         self.Touch = is_touch()
-        self.HideAll()
+        self.HideAll(defer=True)
         self.Bindings = ScreenBinder(self.MainNode.ScreenNode)
         for callback, name in ((self.IsHolding, "#mei.tool.capture"), (self.Follows, "#mei.tool.follow"),
                                (self.ShowsDesktop, "#mei.tool.desktop"), (self.ShowsTouch, "#mei.tool.touch")):
@@ -102,12 +103,16 @@ class ToolHost(object):
         self.HideAll()
         self.Capture = None
 
-    def HideAll(self):
+    def HideAll(self, defer=False):
         """ 捕获层与两个拿起的物品写回藏着（绑定没挂着的时候；挂着时由绑定每帧写）"""
+        screen = getattr(self.MainNode, "ScreenNode", None) if defer else None
         for path in (UiPathConst.ToolCapture, UiPathConst.ToolDesktopItem, UiPathConst.ToolTouchItem):
             control = self.MainNode.GetUIControl(path)
             if control is not None:
-                control.SetVisible(False)
+                if defer:
+                    show_later(control, False, screen)
+                else:
+                    control.SetVisible(False)
 
     # 绑定（每帧回读）
 # ======================================================================================================================

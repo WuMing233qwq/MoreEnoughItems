@@ -21,6 +21,7 @@ from mod_log import logger
 
 from MEIScripts.constants.texts import MenuKindText
 from MEIScripts.constants.ui import MenuKey, UiPathConst
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
 from MEIScripts.utils.text import error_text, native_str
 
 
@@ -98,7 +99,7 @@ class FindMode(object):
         if self.Capture is not None:
             self.Capture.AddTouchEventParams({"isSwallow": True})
             self.Capture.SetButtonTouchUpCallback(self.OnTap)
-        self.Exit()
+        self.Exit(defer=True)
 
     def Toggle(self):
         if self.Active:
@@ -116,11 +117,11 @@ class FindMode(object):
         self.__ShowCapture(True)
         self.OnChange(True)
 
-    def Exit(self):
+    def Exit(self, defer=False):
         """ 退出查找状态（查完了、取消了）"""
         self.Active = False
         self.__Tap = None
-        self.__ShowCapture(False)
+        self.__ShowCapture(False, defer=defer)
         self.OnChange(False)
 
     def OnTap(self, args):
@@ -139,7 +140,10 @@ class FindMode(object):
         if target is not None and menu is not None:
             menu.Request(target)
 
-    def __ShowCapture(self, on):
+    def __ShowCapture(self, on, defer=False):
         control = self.MainNode.GetUIControl(UiPathConst.FindCapture)
         if control is not None:
-            control.SetVisible(on)
+            if defer:
+                show_later(control, on, getattr(self.MainNode, "ScreenNode", None))
+            else:
+                control.SetVisible(on)

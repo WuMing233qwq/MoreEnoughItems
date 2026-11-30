@@ -235,13 +235,13 @@ class TouchMenu(object):
         self.ScrollActive = False  # type: bool  # 过长 HoverText 正在用 2px 扁平细滑条滚动容器承载
 
     def OnCreate(self):
-        """ 开界面：复位框里的控件（两个方向都写，§22），挂点击绑定 """
+        """ 开界面：复位框里的控件（两个方向都写，§22）；菜单内 33 条按钮绑定延迟到首次打开菜单时再挂（PC 端零开销）"""
         self.__Pending = None
         self.__Touch = None
         self.__Click = None
         self.__Clear()
         self.__ResetPool()
-        self.__Bind()
+        self.__Unbind()
 
     def OnDestroy(self):
         self.__Unbind()
@@ -351,6 +351,8 @@ class TouchMenu(object):
             return
         if getattr(panel, "Destroyed", False):
             return
+        if not self.__Wrappers:
+            self.__Bind()
         actions, slots = plan_slots([action for action in actions_for(panel)
                                      if action.Key not in (MenuKey.Close, MenuKey.More)])
         pool = [index for index, slot in enumerate(slots) if slot[0] == POOL and slot[1] >= MenuConst.PoolSize]

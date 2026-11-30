@@ -31,6 +31,7 @@ import mod.client.extraClientApi as clientApi
 from MEIScripts.constants.texts import FilterText
 from MEIScripts.constants.ui import FilterConst, FloatConst, ItemsBrowserPath, UiPathConst
 from MEIScripts.mei_mod.state import PrefsManager
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
 from MEIScripts.mei_mod.ui_script.proxy.focus.search import control_rect
 from MEIScripts.registry.filters import DESC, ItemFilters
 from MEIScripts.utils.binder import ScreenBinder
@@ -73,17 +74,22 @@ class FilterMenu(object):
     # 生命周期
 # ======================================================================================================================
     def OnCreate(self):
-        """ 开界面：框写回藏着（界面状态跨开关存活，引擎结论 §22），挂按钮的点击，按钮图标照现在选没选染 """
+        """ 开界面：框写回藏着（延后与主节点统一 flush），按钮图标照现在选没选染；弹窗内 30 条按钮绑定延迟到首次打开时再挂 """
         self.Open = False
         self.__Pending = []
         self.__Written = {}
-        self.ShowFrame(False)
+        self.Bindings = None
+        self.ShowFrame(False, defer=True)
+        self.PaintButton()
+
+    def __EnsureBound(self):
+        if self.Bindings is not None:
+            return
         self.Bindings = ScreenBinder(self.MainNode.ScreenNode)
         for index in range(FilterConst.ChipCount):
             self.Bindings.Bind(self.__Click(CHIP, index), ViewBinder.BF_ButtonClickUp, FilterConst.ChipName.format(index))
         for key, name in BUTTONS:
             self.Bindings.Bind(self.__Click(key), ViewBinder.BF_ButtonClickUp, name)
-        self.PaintButton()
 
     def OnDestroy(self):
         self.__Pending = []
@@ -147,6 +153,7 @@ class FilterMenu(object):
     def OpenMenu(self):
         if not self.BrowserShown():
             return
+        self.__EnsureBound()
         filters = ItemFilters.ListFilters()
         if len(filters) > FilterConst.ChipCount:
             logger.warn("[MEI/filter] 登记的筛选有 {} 项，菜单只放得下 {} 项".format(len(filters), FilterConst.ChipCount))
@@ -254,10 +261,13 @@ class FilterMenu(object):
         x, y = layout.place_menu(self.FrameSize, button, avoid, screen)
         self.__Move(UiPathConst.FilterFrame, (x - screen[0], y - screen[1]), force=True)
 
-    def ShowFrame(self, on):  # type: (bool) -> None
+    def ShowFrame(self, on, defer=False):  # type: (bool, bool) -> None
         control = self.MainNode.GetUIControl(UiPathConst.FilterFrame)
         if control is not None:
-            control.SetVisible(bool(on))
+            if defer:
+                show_later(control, bool(on), getattr(self.MainNode, "ScreenNode", None))
+            else:
+                control.SetVisible(bool(on))
         self.__Written.pop((UiPathConst.FilterFrame, "visible"), None)
 
     def PaintButton(self):

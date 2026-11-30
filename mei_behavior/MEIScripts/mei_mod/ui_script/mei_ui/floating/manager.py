@@ -25,6 +25,7 @@ from MEIScripts.constants.ui import FloatConst, ItemsBrowserPath, ModeConst, UiP
 from MEIScripts.mei_mod.state.settings import (
     GetFloatThreshold, IsBookmarksVisible, IsFloatModeForced, IsFloatQuickCollapse,
 )
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.find import FindMode
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.screen import open_screen, request_close
 from MEIScripts.mei_mod.ui_script.mei_ui.floating.state import (
@@ -127,7 +128,8 @@ class FloatController(object):
         self.Mode = initial_mode(self.Kind, self.Forced, self.Threshold, self.Room)
         self.Apply(quiet=True)
         if self.SuppressesAvoidance():
-            # 两栏的脚本建在控制器之前，第一次算遮挡时还不知道该不该避让：这里重算一次
+            # 两栏的脚本建在控制器之前，第一次算遮挡时还不知道该不该避让：先刷一次延后显隐再重算
+            flush()
             self.RefreshAvoidance()
 
     def OnDestroy(self):
@@ -265,17 +267,24 @@ class FloatController(object):
         if expanded:
             main.EnsureScripts()
         layer = self.SideLayers[1] if self.Mode == MODE_OVERLAY else self.SideLayers[0]
+        screen = getattr(main, "ScreenNode", None)
         for path, on, side in ((UiPathConst.RightWrapper, expanded, True),
                                (UiPathConst.LeftWrapper, expanded and self.Sidebar, True),
                                (UiPathConst.Backdrop, self.Mode == MODE_OVERLAY, False)):
             control = main.GetUIControl(path)
             if control is None:
                 continue
-            control.SetVisible(on)
+            if quiet:
+                show_later(control, on, screen)
+            else:
+                control.SetVisible(on)
             if side and on and layer is not None:
                 self.EnsureLayer(control, layer)
         self.SyncBackdropVisual(force=True)
-        self.Window.Show(self.Mode != MODE_EXPANDED)
+        if quiet and hasattr(self.Window, "ShowDeferred"):
+            self.Window.ShowDeferred(self.Mode != MODE_EXPANDED)
+        else:
+            self.Window.Show(self.Mode != MODE_EXPANDED)
         self.Window.SetActive(MEI, self.Mode == MODE_OVERLAY)
         sides = getattr(main, "ShowSides", None)
         if callable(sides):

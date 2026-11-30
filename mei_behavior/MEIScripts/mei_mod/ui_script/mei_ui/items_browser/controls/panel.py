@@ -74,11 +74,6 @@ class GroupItemPanel(ItemPanel):
 
     def SetGroupHeadData(self, data_dict):
         """ 初始化ItemPanel 用于维护分组头部的物品 """
-        path = self.Control.GetPath()
-
-        self.Renderer1Control = self.MainNode.GetUIControl(path + "/item/group/1", "item_renderer", False)
-        self.Renderer2Control = self.MainNode.GetUIControl(path + "/item/group/2", "item_renderer", False)
-
         self.HideGroupControls()
 
         # 收起 / 展开由右下角的 +/- 角标表示（JSON 的 badge，看 GroupExpanded）；slot_item_marked 那个写死「+」的角字不再亮，免得叠在一起
@@ -89,6 +84,10 @@ class GroupItemPanel(ItemPanel):
         self.GroupRendererVisible = stacked
         self.ItemRendererVisible = not stacked
         self.IsGroupHead = True
+        if stacked:
+            path = self.Control.GetPath()
+            self.Renderer1Control = self.MainNode.GetUIControl(path + "/item/group/1", "item_renderer", False)
+            self.Renderer2Control = self.MainNode.GetUIControl(path + "/item/group/2", "item_renderer", False)
 
         self.Group, name, items, length, edges = data_dict["GroupHead"]["Group"], data_dict["GroupHead"]["Name"], data_dict["GroupHead"]["Items"], data_dict["GroupHead"]["Length"], data_dict["GroupHead"]["Edges"]
         # 设置「启用组头状态显示」关着：给一个两条表达式（= 0 / = 1）都不认的值，两张角标都不亮 —— 显隐照旧全在 JSON
@@ -100,10 +99,16 @@ class GroupItemPanel(ItemPanel):
         item_2 = items[1] if len(items) > 1 else item_1
 
         self.SetBorders(edges)
-        self.GroupRenderData = (render_args(item_1.stack().get_render_data()),
+        stack_1 = item_1.stack(count=1)
+        self.GroupRenderData = (render_args(stack_1.get_render_data()),
                                 render_args(item_2.stack().get_render_data()))
 
-        self.SetItemStack(item_1.stack(count=1))  # 经 SetUiItem 一起画上两个小图标
+        # 直接写 Stack / Item 并绘图标，跳过普通格的 RefreshHoverText（下一行立刻写分组名）
+        self.Stack = stack_1
+        self.Item = stack_1.Item
+        if self.Item:
+            self.SetUiItem()
+            self.LabelText = "1"
         # 组名是 .lang 的键（AddGroup(group, name=...)，缺省是组的 id）：取本地化文字，取不到写键本身。
         # 经 native_str 收敛: 模板是 unicode(见 constants/texts.py) —— 拼出来的 unicode 直接进 hover 绑定的话,
         # 引擎不抛不报只是取不到东西(引擎结论 §2), 表现为分组悬浮文本空白
@@ -112,14 +117,15 @@ class GroupItemPanel(ItemPanel):
     def SetUiItem(self):  # type: () -> bool
         """
         分组头还要画组里前两样（两个小渲染器）：建格子时与格子重建后（ItemsGrid 重设图标走的就是 SetUiItem，引擎结论 §46）
-        一起画 —— 不然行列数一变，分组头只剩底色
+        一起画 —— 不然行列数一变，分组头只剩底色；开启堆叠时主渲染器隐藏，跳过其冗余 SetUiItem
         """
-        suc = ItemPanel.SetUiItem(self)
         if self.IsGroupHead and self.GroupRendererVisible:
+            suc = True
             for control, args in zip((self.Renderer1Control, self.Renderer2Control), self.GroupRenderData):
                 if control is not None:
-                    control.SetUiItem(*args)
-        return suc
+                    suc = bool(control.SetUiItem(*args)) and suc
+            return suc
+        return ItemPanel.SetUiItem(self)
 
     def OnPrimaryClick(self, _):
         """

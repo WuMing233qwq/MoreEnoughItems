@@ -60,6 +60,7 @@ class __PrefsManager(object):  # noqa
 
     def __init__(self):
         self._store = None
+        self._urgent_dirty = False
 
     def _get_store(self):  # type: () -> Store
         if self._store is None:
@@ -76,6 +77,7 @@ class __PrefsManager(object):  # noqa
     def SetStore(self, store):
         """ 测试注入点: 替换为带假后端的 Store """
         self._store = store
+        self._urgent_dirty = False
 
     # 通用读写
 # ======================================================================================================================
@@ -83,10 +85,22 @@ class __PrefsManager(object):  # noqa
         return self._get_store().Get(key, default)
 
     def Set(self, key, value):
-        return self._get_store().Set(key, value)
+        changed = self._get_store().Set(key, value)
+        if changed and key != KEY_OPEN_COUNT:
+            self._urgent_dirty = True
+        return changed
 
     def Flush(self, force=False):
-        return self._get_store().Flush(force)
+        ok = self._get_store().Flush(force)
+        if ok:
+            self._urgent_dirty = False
+        return ok
+
+    def FlushUrgent(self):  # type: () -> bool
+        """ 关界面快速刷盘：仅在用户偏好真有改动（非单纯 open_count 递增）时立刻写盘，open_count 走防抖与退世界兜底 """
+        if not self._urgent_dirty:
+            return True
+        return self.Flush(force=False)
 
     def IsDegraded(self):
         return self._get_store().IsDegraded()

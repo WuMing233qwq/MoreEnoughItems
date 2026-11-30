@@ -54,6 +54,7 @@ class BaseItemsGridScript(object):
         self.__LastAvoidanceState = False
         self.__AdaptiveGeometryVersion = -1  # type: int
         self.__AdaptiveVisibleRects = []  # type: list
+        self.__LastCheckKey = None  # type: tuple or None  # 上次 CheckUpdate 完整算完时的状态键（未变时跳过重复遮挡与避让）
 
         self.__AvoidMinDeltaPx = 1
         self.__ShrunkBars = set()  # type: set  # 正在避让、宽度被写成绝对值的栏（"top" / "bottom"）
@@ -157,10 +158,26 @@ class BaseItemsGridScript(object):
             self.UpdateUI(update_size=True, update_page=True)
         self.GameComp.AddTimer(0.1, _update)
 
+    def __CheckStateKey(self):  # type: () -> tuple
+        """ 判定本栏遮挡与上下栏避让是否需要重算的状态签名 """
+        grid = self.ItemsGridIns
+        grid_ctrl = getattr(grid, "Control", None) if grid is not None else None
+        grid_pos = utilities.GetControlPosInt(grid_ctrl) if grid_ctrl is not None else None
+        suppressed_fn = getattr(self.MainNode, "AvoidanceSuppressed", None) if self.MainNode is not None else None
+        suppressed = suppressed_fn() if callable(suppressed_fn) else False
+        layout = self.Layout
+        dims = (layout.Cols, self.GetGridRows(), layout.ItemSize) if layout is not None else None
+        return self.__AdaptiveGeometryVersion, suppressed, dims, grid_pos
+
     def CheckUpdate(self, _=None):
-        self._RefreshAdaptiveGeometrySnapshot()
+        changed = self._RefreshAdaptiveGeometrySnapshot()
+        if not changed and self.__LastCheckKey is not None:
+            key = self.__CheckStateKey()
+            if key == self.__LastCheckKey:
+                return
         self.CheckOcclusion()
         self.CheckAvoidance()
+        self.__LastCheckKey = self.__CheckStateKey()
 
     def RefreshAvoidance(self):
         """ 避不避让变了（从悬浮窗点开 / 收起）：几何快照作废，马上重算遮挡与上下栏，不等 0.2 秒一次的定时器 """
@@ -194,6 +211,7 @@ class BaseItemsGridScript(object):
     def _InvalidateAdaptiveGeometrySnapshot(self):
         self.__AdaptiveGeometryVersion = -1
         self.__AdaptiveVisibleRects = []
+        self.__LastCheckKey = None
         if self.MainNode:
             self.MainNode.InvalidateAdaptiveGeometry()
 
@@ -218,8 +236,8 @@ class BaseItemsGridScript(object):
         pass
 
     def AddTimer(self):
-        self.OnTimerCall()
-        # 立即执行一次 因为启动Timer需要先进行一次延迟
+        # UpdateUI 刚算完几何、避让与槽位：首拍仅同步搜索框缓存，后续由 0.2s 定时器巡检
+        self.OnSearchTick()
         self.Timer = self.GameComp.AddRepeatedTimer(0.2, self.OnTimerCall)
 
     def CancelTimer(self):

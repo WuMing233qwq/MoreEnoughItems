@@ -23,6 +23,7 @@ import mod.client.extraClientApi as clientApi
 from MEIScripts.constants.ui import CollectionConst, ItemsBrowserPath, PanelProtoConst, UiPathConst
 from MEIScripts.mei_mod.state import CacheManager, PrefsManager
 from MEIScripts.mei_mod.state.settings import IsFindButtonEnabled, IsItemGroupsEnabled, IsSearchFullGroupEnabled
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.common.base import BaseItemsGridScript
 from MEIScripts.mei_mod.ui_script.mei_ui.items_browser.controls.grid import GroupItemsGrid
 from MEIScripts.mei_mod.ui_script.mei_ui.items_browser.controls.panel import GroupItemPanel
@@ -50,6 +51,7 @@ class ItemsBrowserScript(BaseItemsGridScript):
 
         self.InputText = ""  # type: str
         self.ItemPanels = {}  # type: dict
+        self._CacheChecked = False  # type: bool  # 空搜索框时仅首次恢复缓存，避免定时重复读缓存
 
     def InitControls(self):
         """ 初始化获取所有控件对象 """
@@ -104,7 +106,7 @@ class ItemsBrowserScript(BaseItemsGridScript):
         shown = IsFindButtonEnabled() and is_touch()
         panel = self.MainNode.GetUIControl(ItemsBrowserPath.FindPanel)
         if panel is not None:
-            panel.SetVisible(shown)
+            show_later(panel, shown, self.ScreenNode)
             if shown:
                 panel.SetFullSize("x", {"followType": "y", "relativeValue": 1.0})
             else:
@@ -275,6 +277,7 @@ class ItemsBrowserScript(BaseItemsGridScript):
     def DestroyControls(self):
         BaseItemsGridScript.DestroyControls(self)
         self.SearchControl.SetEditText("")
+        self._CacheChecked = False
 
     def SearchItem(self):
         """ 检测搜索物品的回调，当文本出现变化，自动触发搜索并刷新当前的物品 """
@@ -282,30 +285,33 @@ class ItemsBrowserScript(BaseItemsGridScript):
 
         if not input_text and self.InputText:
             self.InputText = ""
+            self._CacheChecked = True
             self.InitItemsList()
             self.UpdateUI()
             CacheManager.ClearSearchData()
             return
 
         elif not input_text:
+            if self._CacheChecked:
+                return
+            self._CacheChecked = True
             cached = CacheManager.GetSearchData()
             if cached and self.__Fresh(cached[1]):
                 self.InputText, self.ItemsPage = cached
                 self.SearchControl.SetEditText(native_str(self.InputText))
                 self.RefreshSlots()
-                self.UpdateIndexPanel()
                 return
 
         else:
             if input_text == self.InputText:
                 return
             self.InputText = input_text
+            self._CacheChecked = True
 
             items = self.ApplyItemView(self.ItemSource(self.InputText))
 
             self.ItemsPage = self.BuildItemsPage(items)
             self.RefreshSlots()
-            self.UpdateIndexPanel()
 
             CacheManager.CacheSearchData(self.InputText, self.ItemsPage)
 

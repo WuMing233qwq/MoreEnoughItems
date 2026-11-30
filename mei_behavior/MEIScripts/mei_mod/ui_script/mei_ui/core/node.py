@@ -24,7 +24,7 @@ from MEIScripts.constants.ui import FloatConst, FocusConst, RecipeDetailsPath, U
 from MEIScripts.constants.codes import NameConst, QueryConst
 from MEIScripts.mei_mod.ui_script.mei_ui.items_browser.node import ItemsBrowserNode
 from MEIScripts.mei_mod.ui_script.mei_ui.items_sidebar.node import ItemsSidebarNode
-from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, mark_dirty, show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.common import scale as side_scale
 from MEIScripts.mei_mod.ui_script.mei_ui.menu.manager import TouchMenu
 from MEIScripts.mei_mod.ui_script.mei_ui import context
@@ -146,12 +146,16 @@ class UIMainNode(UIScriptMain):
 		if not root_control:
 			raise RuntimeError("cannot to find root control.")
 		mei_root = self.GetMEIRootControl()
+		self._NeedLayoutFlush = False
 		if not mei_root:
 			# 已经有了就不再建（覆盖层跨开关存活，引擎结论 §22）；父控件取的路径不带结尾的「/」，SDK 才查得出重名（引擎结论 §33）
-			self.CreateChildControl(self.UiNameSpace + "." + self.RootDef, UiPathConst.MeiRoot.lstrip("/"), root_control, True)
+			# 延后统一 flush 刷新排版，避免与两栏建控件连续触发多次整屏 UpdateScreen
+			self.CreateChildControl(self.UiNameSpace + "." + self.RootDef, UiPathConst.MeiRoot.lstrip("/"), root_control, False)
+			mark_dirty(self.ScreenNode)
+			self._NeedLayoutFlush = True
 		else:
-			# 被盖住时藏过整个覆盖层（注入的界面，floating/hosts.py），两个方向都写（引擎结论 §22）
-			mei_root.SetVisible(True)
+			# 被盖住时藏过整个覆盖层（注入的界面，floating/hosts.py），两个方向都写（引擎结论 §22），并入末尾单次 flush
+			show_later(mei_root, True, self.ScreenNode)
 
 		# 上次开着配方页时界面没正常关：原版主内容可能还藏着，显回来（只还原 MEI 自己藏的）
 		self.ShowMainContent(True)
@@ -170,7 +174,6 @@ class UIMainNode(UIScriptMain):
 		# 触屏的二级菜单：就是 tooltip 的移动端宿主，内容归 tooltip 建、按钮区归它填，见 docs/architecture/tooltip.md §6
 		self.Menu = TouchMenu(self, self.Tooltip)
 		self.Menu.OnCreate()
-		flush()  # tooltip、菜单复位时写的显隐都没当场刷新（show_later）：这里一次刷新
 		# 悬浮窗与查找状态（docs/architecture/floating.md）：按设置或挂载规则定这次是展开还是收成悬浮窗
 		# 编辑器不要悬浮窗、黑底：物品栏的显隐归编辑器（ShowEditorBrowser）
 		if self.Kind != KIND_EDITOR:
@@ -182,6 +185,8 @@ class UIMainNode(UIScriptMain):
 
 		self.Filters = FilterMenu(self)
 		self.Filters.OnCreate()
+		# 合并本轮 OnCreate 中所有延后显隐与动态建控件为一次整屏刷新
+		flush()
 		ModeManager.OnScreenOpen()
 
 	def EnsureScripts(self):
@@ -194,9 +199,40 @@ class UIMainNode(UIScriptMain):
 		"""
 		scale = side_scale.current()
 		floating = self.Kind != KIND_SUPPORTED or getattr(self, "MountMode", MOUNT_FULL) == MOUNT_FLOAT
+		sides = [(self.ItemsBrowserIns, UiPathConst.RightWrapper)]
+		if IsBookmarksVisible() and self.Kind != KIND_EDITOR:
+			sides.append((self.ItemsSidebarIns, UiPathConst.LeftWrapper))
+		self.__PrepareSides(sides, scale, floating)
 		self.__EnsureSide(self.ItemsBrowserIns, UiPathConst.RightWrapper, scale, floating)
 		if IsBookmarksVisible() and self.Kind != KIND_EDITOR:
 			self.__EnsureSide(self.ItemsSidebarIns, UiPathConst.LeftWrapper, scale, floating)
+
+	def __PrepareSides(self, sides, scale, floating):  # type: (list, any, bool) -> None
+		""" 批量补建缺失或换档的两栏控件并统一 flush 一次，避免逐栏触发整屏 UpdateScreen """
+		created = False
+		for script, path in sides:
+			control = self.GetUIControl(path)
+			if control is not None and self.BuiltCell(path) != scale.Cell:
+				if script.Inited:
+					script.OnDestroy()
+				self.RemoveChildControl(control)
+				control = None
+			if control is None:
+				mei_root = self.GetMEIRootControl()
+				if mei_root is None:
+					continue
+				self.CreateChildControl(scale.WrapperDef(path, floating), path.rsplit("/", 1)[-1], mei_root, False)
+				if self.GetUIControl(path) is None:
+					continue
+				_BUILT_CELL[(self.GetScreenDef(), path)] = scale.Cell
+				created = True
+		if created:
+			mark_dirty(getattr(self, "ScreenNode", None))
+		# 仅在覆盖层或两栏本拍刚建控件时提前 flush 一次，确保两侧 InitControls/UpdateControlsSize 读到真实尺寸；
+		# 热打开复用已有控件时跳过提前 flush，所有 show_later 合并到 OnCreate 末尾单次 flush
+		if created or getattr(self, "_NeedLayoutFlush", False):
+			self._NeedLayoutFlush = False
+			flush()
 
 	def __EnsureSide(self, script, path, scale, floating):  # type: (any, str, any, bool) -> None
 		""" 一栏：控件不在、或是另一档建的就（拆了）按这一档建；脚本没建就按这一档建 """
@@ -430,13 +466,10 @@ class UIMainNode(UIScriptMain):
 
 		self.DestroyScripts()
 
-		# 强制刷盘点: 客户端没有可靠的「退出游戏前」回调, 关界面是最接近
-		# 「用户用完了」的时机. 平时的写由 Store 的节流合并负责.
-		# 两个 Store 各自独立, 得各刷各的 —— 漏掉书签会丢掉关界面前 2s 内的收藏.
-		# 注入的界面（HUD、强制兼容）每次被别的界面盖住都要拆一次：有改动才写，不强刷
-		force = self.Kind in (KIND_SUPPORTED, KIND_SCREEN, KIND_EDITOR)
-		PrefsManager.Flush(force=force)
-		BookmarkManager.Flush(force=force)
-		PinManager.Flush(force=force)
+		# 关界面刷盘点: Store.Flush(force=False) 会在有改动时跳过 2s 防抖立刻落盘, 无改动则零写盘开销;
+		# PrefsManager.FlushUrgent() 避免仅因 open_count 递增而每次关背包同步写盘（open_count 走防抖与退世界兜底）
+		PrefsManager.FlushUrgent()
+		BookmarkManager.Flush()
+		PinManager.Flush()
 		TreePrefsManager.Flush()  # 配方树的首选、当原料：有改动才写
 		UserRecipeManager.Flush()  # 编辑器里做的页面与配方：有改动才写

@@ -98,39 +98,37 @@ class PageWithGroup(Page):
         self.set_page_size(capacity)
 
     def __BuildExpandedList(self):
-        """ 根据分组展开状态构建完整物品列表 """
+        """ 根据分组展开状态线性构建完整物品列表 """
         lt, group_index = self._items_input, self._group_index
-        tmp = list(lt)
-        tmp_offset = 0
-
-        for index, group in group_index.items():
+        if not group_index:
+            return list(lt)
+        out = []
+        append = out.append
+        for index, entry in enumerate(lt):
+            group = group_index.get(index)
+            if group is None:
+                append(entry)
+                continue
             is_expanded = ItemOrganizer.GetGroupIsExpanded(group)
-            items = lt[index][group]
-            length = len(items)
-            expanded_index = tmp_offset + index
-
+            items = entry[group]
+            append({
+                "GroupHead": {
+                    "Group": group,
+                    "Name": ItemOrganizer.GetGroupName(group),
+                    "Items": items,
+                    "Length": len(items),
+                    "Expanded": bool(is_expanded),
+                },
+            })
             if is_expanded:
-                for item in reversed(items):
-                    tmp.insert(expanded_index + 1, {
+                for item in items:
+                    append({
                         "GroupItem": {
                             "Item": item,
                             "Group": group,
                         },
                     })
-                tmp_offset += length
-
-            tmp.pop(expanded_index)
-            tmp.insert(expanded_index, {
-                "GroupHead": {
-                    "Group": group,
-                    "Name": ItemOrganizer.GetGroupName(group),
-                    "Items": items,
-                    "Length": length,
-                    "Expanded": bool(is_expanded),
-                },
-            })
-
-        return tmp
+        return out
 
     @property
     def current_items(self):  # type: () -> list
@@ -190,6 +188,26 @@ class PageWithGroup(Page):
         self._clamp_index(strict=False)
 
 
+_GROUP_MAP_KEY = None
+_GROUP_MAP_CACHE = {}
+
+
+def _item_to_category():  # type: () -> dict
+    """ 按 ItemManager.Version() 缓存 item_id -> group_name 映射（组变更必撞版本）"""
+    global _GROUP_MAP_KEY, _GROUP_MAP_CACHE  # noqa
+    groups = ItemOrganizer.GetAllGroups()
+    key = (ItemManager.Version(), len(groups))
+    if key == _GROUP_MAP_KEY:
+        return _GROUP_MAP_CACHE
+    mapping = {}
+    for group_name, group_data in groups.items():
+        for item_id in group_data["Items"]:  # 组表存的是物品 id（旁表不持有池对象）
+            mapping[item_id] = group_name
+    _GROUP_MAP_KEY = key
+    _GROUP_MAP_CACHE = mapping
+    return mapping
+
+
 def group_items(items, keep_order=False, grouped=True, complete=True):  # type: (list, bool, bool, bool) -> (list, dict)
     """
     对列表进行分组，用于展示折叠。组头在它第一个成员的位置；组里搜到的在前、同组别的跟着（藏起来的不跟）。
@@ -199,10 +217,7 @@ def group_items(items, keep_order=False, grouped=True, complete=True):  # type: 
     """
     if not grouped:
         return list(items), OrderedDict()
-    item_to_category = {}
-    for group_name, group_data in ItemOrganizer.GetAllGroups().items():
-        for item_id in group_data["Items"]:  # 组表存的是物品 id（旁表不持有池对象）
-            item_to_category[item_id] = group_name
+    item_to_category = _item_to_category()
 
     category_info = {}
     unclassified = []

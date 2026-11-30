@@ -575,7 +575,11 @@ class ItemsGrid(object):
     @staticmethod
     def __ShowsItem(panel):  # type: (any) -> bool
         """ 渲染器上现在画的就是这一格的物品（ItemRenderer 的 GetUiItem，SDK 2.11 起有）；问不到就当不是 —— 照样重设 """
-        getter = getattr(getattr(panel, "RendererControl", None), "GetUiItem", None)
+        if getattr(panel, "IsGroupHead", False) and getattr(panel, "GroupRendererVisible", False):
+            renderer = getattr(panel, "Renderer1Control", None)
+        else:
+            renderer = getattr(panel, "RendererControl", None)
+        getter = getattr(renderer, "GetUiItem", None)
         info = getter() if getter is not None else None
         if not isinstance(info, dict):
             return False

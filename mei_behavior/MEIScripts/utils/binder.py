@@ -19,6 +19,7 @@
 # ----------------------------------------------------------------------
 from collections import OrderedDict
 
+from .patcher import mute_engine_info
 from .utilities import IsBindFlag
 
 _PROBE = "{}"
@@ -70,6 +71,7 @@ class ScreenBinder(object):
 
         node = self.ScreenNode
         setattr(node, wrapper.__name__, wrapper)
+        target, raw = mute_engine_info()
         try:
             if collection is not None:
                 node._process_collection(wrapper, node.screen_name)  # noqa
@@ -78,6 +80,9 @@ class ScreenBinder(object):
         except Exception:
             delattr(node, wrapper.__name__)
             raise
+        finally:
+            if target is not None:
+                target.info = raw
         self.__Bound[id(wrapper)] = wrapper
         return wrapper
 
@@ -87,12 +92,15 @@ class ScreenBinder(object):
             return False
         del self.__Bound[id(wrapper)]
         node = self.ScreenNode
+        target, raw = mute_engine_info()
         try:
             if hasattr(wrapper, "collection_name"):
                 node._process_collection_unregister(wrapper, node.screen_name)  # noqa
             else:
                 node._process_default_unregister(wrapper, node.screen_name)  # noqa
         finally:
+            if target is not None:
+                target.info = raw
             if hasattr(node, wrapper.__name__):
                 delattr(node, wrapper.__name__)
         return True
