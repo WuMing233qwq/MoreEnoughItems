@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "01M8M3EK19H8A1JQJAKZJQ0MGN",
+  "name": "MoreEnoughItems",
+  "description": "",
+  "type": "addon",
+  "packs": [
+    {
+      "path": "mei_behavior",
+      "kind": "behavior"
+    },
+    {
+      "path": "mei_resource",
+      "kind": "resource"
+    }
+  ],
+  "tags": [],
+  "createdWith": {
+    "method": "mcstudio",
+    "source": "mcstudio:bb9ce455c824409faa2c53582c9fa4b7",
+    "workbench": "0.0.1-alpha"
+  },
+  "owner": {
+    "name": "无名QwQ",
+    "accountKey": "50a478ce2d25b7ac",
+    "salt": "d16ceeb67be975cb54026b5fece6a094"
+  },
+  "bindings": [
+    {
+      "channel": "pe",
+      "componentId": "4684729016677377818",
+      "accountKey": "50a478ce2d25b7ac",
+      "keepUuids": true
+    },
+    {
+      "channel": "pe",
+      "componentId": "4691526952492544018",
+      "accountKey": "50a478ce2d25b7ac",
+      "uuids": {
+        "4976bdb3-b740-4294-b66a-afc3bb5a8ae6": "72bd16bc-4872-42d0-9ab2-1d5787935b87",
+        "79caa3e1-abb7-4bed-9223-bec739ff085c": "9f14a797-4281-4d1e-b84e-b988953ce6ee",
+        "afb26a1e-6bae-42ee-9918-76e79a2a4dc2": "42f840cb-05f8-4ac9-ab72-7a6774645ce2",
+        "d82464be-2b2f-495b-8c57-6e5a9dfe65a4": "80780e8e-4ad8-49e9-aca4-a7b9a0b8a0dd"
+      }
+    }
+  ],
+  "relations": [],
+  "appearance": {
+    "cover": {
+      "source": "image",
+      "file": "cover.png"
+    }
+  },
+  "publish": {
+    "uuidPerComponent": true,
+    "sourceUuids": [
+      "4976bdb3-b740-4294-b66a-afc3bb5a8ae6",
+      "79caa3e1-abb7-4bed-9223-bec739ff085c",
+      "afb26a1e-6bae-42ee-9918-76e79a2a4dc2",
+      "d82464be-2b2f-495b-8c57-6e5a9dfe65a4"
+    ]
+  }
+}
