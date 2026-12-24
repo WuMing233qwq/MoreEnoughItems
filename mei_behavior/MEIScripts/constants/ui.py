@@ -399,6 +399,8 @@ class TreeConst(object):
     TopButtons = ("minus", "plus", "x64", "center", "unfold", "fold2", "back", "save", "side")
     TopTextButtons = ("minus", "plus", "x64")  # 顶栏里写字的那几个（按字改宽）；其余是 14×14 的图标按钮，悬停出字
     TopClose = "button.mei.tree.close_button"  # 顶栏右上角的 x
+    ZoomButtons = ("zoom_out", "zoom_reset", "zoom_in")  # 视口左下角缩放条按钮（缩小 / 重置百分比 / 放大）
+    PinchPads = ("p0", "p1", "p2", "p3")  # 视口内 2×2 双指捏合捕获垫
     TabButtons = ("tab_raw", "tab_byproduct", "tab_tool", "tab_lack")
     SummaryButtons = ("refresh", "page_prev", "page_next")
     MenuButtonName = "button.mei.tree.menu.{}"  # 菜单按钮池第 i 个
@@ -456,6 +458,12 @@ class TreePath(object):
     Lines = Content + "/lines"
     Frames = Content + "/frames"
     Cells = Content + "/cells"
+    PinchBg = Cut + "/pinch_bg"  # 触屏双指捏合与空白双击的 2×2 透明捕获层（仅触屏显示）
+    PinchPad = PinchBg + "/{}"
+    ZoomBar = Cut + "/zoom_bar"  # 视口左下角缩放条（层级 20，压过画布格子）
+    ZoomOut = ZoomBar + "/zoom_out"
+    ZoomReset = ZoomBar + "/zoom_reset"
+    ZoomIn = ZoomBar + "/zoom_in"
     Status = Cut + "/status"
     Busy = Cut + "/busy"
     Summary = Window + "/summary"  # 右侧汇总栏（锚右上、clips_children）：宽由脚本改，展开 / 收起有过渡

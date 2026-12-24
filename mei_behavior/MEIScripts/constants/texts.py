@@ -218,6 +218,7 @@ class TreeText(object):
     RowChance = u" · §d含概率产出"
     RowLackOnly = u"有 {} · §c缺 {}"
     # 画布
+    ZoomPct = u"{}%"
     Status = u"{} 格 · {} 层"
     Solving = u"计算中… {} 格"
     Summing = u"汇总中… {} 格"

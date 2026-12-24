@@ -44,11 +44,14 @@ from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, forget_scre
 from MEIScripts.mei_mod.ui_script.mei_ui.menu.actions import op_toggle_item
 from MEIScripts.mei_mod.ui_script.mei_ui.menu.layout import real_width
 from MEIScripts.mei_mod.ui_script.mei_ui.modes.manager import ModeManager
+from MEIScripts.mei_mod.ui_script.mei_ui.tooltip.layout import contains
+from MEIScripts.mei_mod.ui_script.proxy.focus.manager import GetCursorPos
+from MEIScripts.utils import utilities
 from MEIScripts.utils.binder import ScreenBinder
 from MEIScripts.utils.events import EventListener
 from MEIScripts.utils.text import error_text, native_str, to_unicode
 
-from .controls.canvas import Scene, TreeCanvas
+from .controls.canvas import DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, SCALE_EPS, ZOOM_STEP, Scene, TreeCanvas
 from .controls.cell import CellSpec, LazyCell, TreeCell, short_count
 from .controls.menu import (STRIP_PREVIEW, TreeMenuButton, TreeMenuModel, TreeMenuRow, TreeMenu, control_width, fit_text,
                             fit_width, stepper)
@@ -119,6 +122,8 @@ class RecipeTreeScript(object):
         self.TitleFit = None  # type: tuple or None  # 顶栏的名字还没量过宽、照估的截了：(名字, 剩下多宽)，量好了 OnTick 里重截一次
         self.RootCell = None  # type: TreeCell or None
         self.TopControls = {}  # type: dict
+        self.ZoomControls = {}  # type: dict
+        self.__ZoomBarState = None  # type: tuple or None  # (百分比, 缩小禁用, 放大禁用)：没变不碰引擎与 show_later
         self.TopWidths = {}  # type: dict  # 顶栏每个按钮按字算出的宽
         self.BarFixed = 0  # type: int  # 顶栏按钮条里间隔、小 x 的宽
         self.Labels = {}  # type: dict
@@ -150,10 +155,11 @@ class RecipeTreeScript(object):
         for name, path in (("status", TreePath.Status), ("title", TreePath.Title), ("qty", TreePath.Qty),
                            ("toast", TreePath.Toast), ("busy", TreePath.Busy)):
             self.Labels[name] = get(path)
-        self.Canvas = TreeCanvas(self.Screen, self.OnCanvasClick)
+        self.Canvas = TreeCanvas(self.Screen, self.OnCanvasClick, self.OnZoomChanged)
         self.Menu = TreeMenu(self.Screen, self.Bindings, self.CloseMenu, self.OnStripClick)
         self.SummaryPanel = TreeSummary(self.Screen, self.Bindings, self.OnTab, self.OnRefresh, self.OnSummaryCell)
         self.__InitTop()
+        self.__InitZoomBar()
         self.SideOpen = self.Prefs.SideOpen()
         self.__ApplySide(self.__SideTarget())
         self.__RefreshSideButton()
@@ -341,6 +347,7 @@ class RecipeTreeScript(object):
             return
         self.Placing = None
         if reset:
+            self.Canvas.ResetZoom()
             self.Canvas.Scene = None
         self.Canvas.Draw(self.__Scene(layout.Result), anchor)
 
@@ -459,6 +466,67 @@ class RecipeTreeScript(object):
             self.Bindings.Bind(self.__TopHandler(name), ViewBinder.BF_ButtonClickUp, TreeConst.ButtonName.format(name))
         set_tip(get(TreePath.TopClose), TreeText.TipClose)
         self.BarFixed = sum(control_width(get(TreePath.Bar + "/" + name)) for name in self.BarGaps)
+
+    def __InitZoomBar(self):
+        get = self.Screen.GetBaseUIControl
+        paths = {"zoom_out": TreePath.ZoomOut, "zoom_reset": TreePath.ZoomReset, "zoom_in": TreePath.ZoomIn}
+        texts = {"zoom_out": TreeText.Minus, "zoom_reset": TreeText.ZoomPct.format(100), "zoom_in": TreeText.Plus}
+        for name in TreeConst.ZoomButtons:
+            control = get(paths[name])
+            self.ZoomControls[name] = control
+            if control is not None:
+                label = control.GetChildByPath(TreePath.ButtonLabel)
+                if label is not None:
+                    label.asLabel().SetText(native_str(texts[name]))
+            self.Bindings.Bind(self.__ZoomHandler(name), ViewBinder.BF_ButtonClickUp, TreeConst.ButtonName.format(name))
+        self.__RefreshZoomBar()
+
+    def __ZoomHandler(self, name):
+        def handler(_args=None):
+            try:
+                self.OnZoomButton(name)
+            except Exception as e:  # noqa  按钮回调里抛出去引擎不给日志（引擎结论 §15）
+                logger.error("[MEI/tree] 缩放按钮 {} 出错: {}".format(name, error_text(e)))
+        return handler
+
+    def OnZoomButton(self, name):  # type: (str) -> None
+        if not self.Ready or self.Canvas is None or self.Canvas.Scene is None:
+            return
+        if name == "zoom_out":
+            self.Canvas.ZoomBy(1.0 / ZOOM_STEP, animate=True)
+        elif name == "zoom_in":
+            self.Canvas.ZoomBy(ZOOM_STEP, animate=True)
+        elif name == "zoom_reset":
+            self.Canvas.ZoomTo(DEFAULT_SCALE, animate=True)
+
+    def OnZoomChanged(self, _scale, started=False):  # type: (float, bool) -> None
+        if started and self.MenuTarget is not None and self.MenuTarget[0] != TARGET_SUM and self.MenuCell is not self.RootCell:
+            self.CloseMenu()
+        self.__RefreshZoomBar()
+
+    def __RefreshZoomBar(self):
+        scale = self.Canvas.Scale if self.Canvas is not None else DEFAULT_SCALE
+        pct = int(round(scale * 100.0))
+        out_dis = scale <= MIN_SCALE + SCALE_EPS
+        in_dis = scale >= MAX_SCALE - SCALE_EPS
+        prev = self.__ZoomBarState
+        state = (pct, out_dis, in_dis)
+        if state == prev:
+            return
+        self.__ZoomBarState = state
+        if prev is None or prev[0] != pct:
+            reset_ctrl = self.ZoomControls.get("zoom_reset")
+            if reset_ctrl is not None:
+                label = reset_ctrl.GetChildByPath(TreePath.ButtonLabel)
+                if label is not None:
+                    label.asLabel().SetText(native_str(TreeText.ZoomPct.format(pct)))
+        for index, (name, disabled) in enumerate((("zoom_out", out_dis), ("zoom_in", in_dis)), 1):
+            if prev is not None and prev[index] == disabled:
+                continue
+            control = self.ZoomControls.get(name)
+            mask = control.GetChildByPath(TreePath.ButtonMask) if control is not None else None
+            if mask is not None:
+                show_later(mask, disabled, self.Screen)
 
     def __TopHandler(self, name):
         def handler(_args=None):
@@ -742,22 +810,28 @@ class RecipeTreeScript(object):
 
     def __AnchorRect(self, target):  # type: (tuple) -> tuple
         """
-        点开菜单的那一格在界面根面板里的矩形：画布上的按这一版画面里它的位置（分到了控件读控件的，在视口外的按视口算），
-        汇总里的按格子控件；都找不到用点的那一格
+        点开菜单的那一格在界面根面板里的矩形：画布上的按这一版画面里它的位置与当前缩放后格子大小，
+        汇总与顶栏根格按固定格子大小；都找不到用点的那一格
         """
         kind, ident = target
         pos, cell = None, None
+        on_canvas = False
         if kind == TARGET_SUM:
             cell = next((c for c in self.SummaryPanel.Cells if c.Target == ident), None)
+        elif self.MenuCell is self.RootCell and target == (TARGET_NODE, ROOT_SIG):
+            cell = self.RootCell
         else:
             pos = self.Canvas.GlobalPos(target)
-            if pos is None and target == (TARGET_NODE, ROOT_SIG):
+            if pos is not None:
+                on_canvas = True
+            elif target == (TARGET_NODE, ROOT_SIG):
                 cell = self.RootCell
         try:
             if pos is None:
                 pos = (cell or self.MenuCell).Control.GetGlobalPosition()
             rx, ry = self.Screen.GetBaseUIControl(TreePath.Root).GetGlobalPosition()
-            return pos[0] - rx, pos[1] - ry, self.Metrics.Cell, self.Metrics.Cell
+            size = self.Canvas.CellPixelSize() if on_canvas else self.Metrics.Cell
+            return pos[0] - rx, pos[1] - ry, size, size
         except Exception:  # noqa
             return 4, 4, 0, 0
 
@@ -1224,18 +1298,50 @@ class RecipeTreeScript(object):
         """ 只记下：界面下一帧在自己的 Update 里出栈（不在按钮回调里当场拆整个界面）"""
         self.CloseRequested = True
 
+    def __PointInMenu(self, pos):  # type: (tuple) -> bool
+        if self.Menu is None or not self.Menu.Open or not self.Menu.Displayed or self.Menu.Frame is None:
+            return False
+        try:
+            rect = utilities.GetControlRectSize(self.Menu.Frame)
+        except Exception:  # noqa
+            return False
+        return contains(rect, pos)
+
+    def __PointInCut(self, pos):  # type: (tuple) -> bool
+        cut = self.Canvas.Cut if self.Canvas is not None else None
+        if cut is None:
+            return True
+        try:
+            gx, gy = cut.GetGlobalPosition()
+            gw, gh = cut.GetSize()
+        except Exception:  # noqa
+            return True
+        return gx <= pos[0] <= gx + gw and gy <= pos[1] <= gy + gh
+
     def OnWheel(self, args):
+        top_getter = getattr(clientApi, "GetTopScreen", None)
+        top = top_getter() if callable(top_getter) else None
+        if top is not None and top is not self.Screen:
+            return  # 配方树上方压着别的界面（如 MEI 编辑器）：不穿透缩放底下的树
         from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys.binds import WheelTaken
         if WheelTaken():
-            return  # 按着修饰键、正好有滚轮类的快捷键：这一下归快捷键，不滚画布
+            return  # 按着修饰键、正好有滚轮类的快捷键：这一下归快捷键，不缩放画布
         if self.Menu is not None and self.Menu.CapturesWheel():
             return  # 节点菜单过长正文正在滚动：滚轮留给菜单内的 scrolling_panel
-        if self.Ready and self.Canvas is not None:
-            self.Canvas.Scroll(20 if args.get("direction") == 1 else -20)
+        pos = GetCursorPos()
+        if pos is not None and self.__PointInMenu(pos):
+            return  # 光标在打开着的节点菜单框内：不隔着菜单缩放画布
+        if not self.Ready or self.Canvas is None or self.Canvas.Scene is None:
+            return
+        if pos is not None and not self.__PointInCut(pos):
+            return  # 光标在顶栏或右侧汇总栏上：不缩放画布
+        factor = ZOOM_STEP if args.get("direction") == 1 else (1.0 / ZOOM_STEP)
+        self.Canvas.ZoomBy(factor, anchor_global=pos, animate=True)
 
     def OnPointerRelease(self, _args=None):
         if self.Ready and self.Canvas is not None:
             self.Canvas.ResetDrag()
+            self.Canvas.CancelPinch(deferred=True)
 
     def ShowToast(self, text):  # type: (any) -> None
         self.__SetLabel("toast", text, True)

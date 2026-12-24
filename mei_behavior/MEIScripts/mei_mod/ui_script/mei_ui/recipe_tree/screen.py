@@ -85,6 +85,8 @@ def show_recipes(item, query_by):
 
 
 class RecipeTreeScreen(ScreenNode):
+    MEI_NO_HOTKEYS = True
+
     def __init__(self, namespace, name, param):
         ScreenNode.__init__(self, namespace, name, param)
         self.Param = param if isinstance(param, dict) else {}

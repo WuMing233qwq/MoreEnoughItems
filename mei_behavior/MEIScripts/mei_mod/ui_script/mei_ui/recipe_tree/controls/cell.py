@@ -28,10 +28,52 @@
 一批写完由用它的人（画布、菜单、汇总、配方树的每帧）flush 一次
 """
 from MEIScripts.constants.ui import TreeConst, TreePath
-from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import show_later
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import full_size, mark_dirty, show_later
 from MEIScripts.utils.text import native_str
 
 _UNSET = object()
+
+DEFAULT_CELL = 20
+""" 格子在 1.0x 下的默认边长（与 recipe_tree.json 的 cell 一致）"""
+
+LABEL_MIN_SCALE = 0.60
+""" 缩放低于此值时隐藏四个角标文字（避免挤出格子形成噪点），并惰性跳过文字写入 """
+
+LABEL_PARTS = (
+    ("count", TreePath.CellCount),
+    ("crafts", TreePath.CellCrafts),
+    ("have", TreePath.CellHave),
+    ("fold", TreePath.CellFold),
+)
+
+DOT_PARTS = (
+    ("badge", TreePath.CellBadge),
+    ("multi", TreePath.CellMulti),
+)
+
+
+def label_pos(name, px, scale):  # type: (str, int, float) -> tuple
+    """
+    四个角标相对格子左上角（top_left 锚点）的精确位置：
+    count/crafts 宽 200% 且右对齐，x=-px 使右边界严格贴齐格子右边，y=px-round(9*scale) 贴底边且无溢出；
+    have/fold 宽 250% 左对齐，pad=max(1, round(scale))
+    """
+    bottom_y = px - int(round(9.0 * scale))
+    if name in ("count", "crafts"):
+        return -px, bottom_y
+    pad = max(1, int(round(scale)))
+    if name == "have":
+        return pad, -pad
+    return pad, bottom_y
+
+
+def dot_geom(name, px, scale):  # type: (str, int, float) -> tuple
+    """ 上标（badge 右上 / multi 左上，均 top_left 锚点）相对格子的位置与边长 """
+    dot = max(1, int(round(2.0 * scale)))
+    pad = max(1, int(round(2.0 * scale)))
+    if name == "badge":
+        return (px - pad - dot, pad), (dot, dot)
+    return (pad, pad), (dot, dot)
 
 
 def short_count(count):  # type: (int) -> str
@@ -115,6 +157,10 @@ class TreeCell(object):
         self.Index = index
         self.Target = None
         self.Missed = False  # type: bool  # 上一次 Apply 有子控件没取到（那一样没写上）
+        self.Scale = 1.0  # type: float
+        self.__CellPx = DEFAULT_CELL  # type: int
+        self.__LabelsShown = True  # type: bool
+        self.__FontScale = 1.0  # type: float
         self.__Cache = {}
         self.__Parts = {}
 
@@ -123,9 +169,16 @@ class TreeCell(object):
         刚建出来的格子是模板的样子（recipe_tree.json 的 cell）：亮着、几行字是空的、小方块 / 暗 / 选中框藏着、数量是白字 ——
         记成写过，同样的值不再写（一格少写十来次）。物品不记：渲染器没设过物品，第一次一定要写
         """
-        self.__Cache.update({"visible": True, "item.shown": True, "count": "", "count.shown": True, "count.color": self.WHITE,
-                             "crafts": "", "crafts.shown": False, "have": "", "have.shown": False, "fold": "",
-                             "fold.shown": False, "badge": None, "multi": None, "dim": False, "sel": False, "icon": None})
+        self.__Cache.update({"visible": True, "size": (DEFAULT_CELL, DEFAULT_CELL), "item.shown": True,
+                             "count": "", "count.written": "", "count.shown": True, "count.color": self.WHITE,
+                             "count.want_color": self.WHITE, "count.font": 1.0, "count.pos": (-20, 11),
+                             "crafts": "", "crafts.written": "", "crafts.shown": False, "crafts.font": 1.0,
+                             "crafts.pos": (-20, 11),
+                             "have": "", "have.written": "", "have.shown": False, "have.font": 1.0, "have.pos": (1, -1),
+                             "fold": "", "fold.written": "", "fold.shown": False, "fold.font": 1.0, "fold.pos": (1, 11),
+                             "badge": None, "badge.pos": (16, 2), "badge.size": (2, 2),
+                             "multi": None, "multi.pos": (2, 2), "multi.size": (2, 2),
+                             "dim": False, "sel": False, "icon": None})
 
     def __Part(self, sub, cast):
         part = self.__Parts.get(sub)
@@ -161,11 +214,50 @@ class TreeCell(object):
         if self.__Changed("pos", pos):
             self.Control.SetPosition(pos)
 
-    def Apply(self, spec):  # type: (CellSpec) -> None
+    def SetCellSize(self, size):  # type: (tuple) -> None
+        """ 改格子大小：统一走 SetFullSize（绝不混用 SetSize），改动即 mark_dirty 供帧末 flush 生效 """
+        size = (max(1, int(size[0])), max(1, int(size[1])))
+        if self.__Changed("size", size):
+            full_size(self.Control, size)
+            mark_dirty(self.Screen)
+
+    def SetScale(self, scale, cell_size=DEFAULT_CELL):  # type: (float, int) -> None
+        """ 按倍率设置格子边长、角标 LOD / 确定性位置与上标尺寸位置（彻底免疫 TextComponent 布局哈希漂移）"""
+        scale = float(scale)
+        px = max(1, int(round(cell_size * scale)))
+        self.SetCellSize((px, px))
+        show_labels = scale >= LABEL_MIN_SCALE
+        font_scale = round(scale, 2)
+        prev_px = self.__CellPx
+        prev_show = self.__LabelsShown
+        prev_font = self.__FontScale
+        self.Scale = scale
+        self.__CellPx = px
+        self.__LabelsShown = show_labels
+        self.__FontScale = font_scale
+        if px == prev_px and show_labels == prev_show and (not show_labels or font_scale == prev_font):
+            return
+        for name, sub in LABEL_PARTS:
+            text = self.__Cache.get(name, "")
+            if not text:
+                continue
+            self.__SyncLabel(name, sub, text)
+        for name, sub in DOT_PARTS:
+            if self.__Cache.get(name) is not None:
+                self.__SyncDotGeom(name, sub)
+
+    def ApplyTransform(self, pos, scale, cell_size=DEFAULT_CELL):  # type: (tuple, float, int) -> None
+        """ 缩放期轻量更新：仅同步位置、尺寸、角标 LOD 与显示，不重写物品和状态标点 """
+        self.SetPos(pos)
+        self.SetScale(scale, cell_size)
+        self.SetVisible(True)
+
+    def Apply(self, spec, pos=None, scale=1.0, cell_size=DEFAULT_CELL):  # type: (CellSpec, tuple, float, int) -> None
         """ 照 spec 写一遍（只写变了的），并显示出来 """
         self.Missed = False
         self.Target = spec.Target
-        self.SetPos(spec.Pos)
+        self.SetPos(spec.Pos if pos is None else pos)
+        self.SetScale(scale, cell_size)
         self.SetItem(spec.Render)
         self.SetIcon(spec.Icon)
         self.__Label("count", TreePath.CellCount, spec.Count, spec.CountColor or self.WHITE)
@@ -221,21 +313,49 @@ class TreeCell(object):
 
     def __Label(self, name, sub, text, color=None):
         text = native_str(text or "")
-        if self.__Changed(name, text):
-            label = self.__Part(sub, None)
-            if label is None:
-                self.__Forget(name)
-                return
-            if text:
-                label.asLabel().SetText(text)
-            if self.__Changed(name + ".shown", bool(text)):
-                show_later(label, bool(text), self.Screen)
-        if color is not None and text and self.__Changed(name + ".color", tuple(color)):
-            label = self.__Part(sub, None)
-            if label is not None:
-                label.asLabel().SetTextColor(tuple(color))
-            else:
-                self.__Forget(name + ".color")
+        changed = self.__Changed(name, text)
+        want_color = tuple(color) if color is not None else None
+        if want_color is not None:
+            self.__Cache[name + ".want_color"] = want_color
+        want_shown = bool(text) and self.__LabelsShown
+        if not changed and self.__Cache.get(name + ".shown", _UNSET) == want_shown:
+            if want_shown:
+                self.__SyncLabel(name, sub, text, want_color)
+            return
+        self.__SyncLabel(name, sub, text, want_color)
+
+    def __SyncLabel(self, name, sub, text, color=None):
+        show = bool(text) and self.__LabelsShown
+        if not show:
+            if self.__Cache.get(name + ".shown", _UNSET) is not False:
+                label = self.__Part(sub, None)
+                if label is None:
+                    self.__Forget(name)
+                    return
+                show_later(label, False, self.Screen)
+                self.__Cache[name + ".shown"] = False
+            return
+        label = self.__Part(sub, None)
+        if label is None:
+            self.__Forget(name)
+            self.__Forget(name + ".written")
+            self.__Forget(name + ".shown")
+            return
+        ctrl = label.asLabel()
+        pos = label_pos(name, self.__CellPx, self.Scale)
+        if self.__Changed(name + ".pos", pos):
+            label.SetPosition(pos)
+        if self.__Changed(name + ".written", text):
+            ctrl.SetText(text)
+        if self.__Changed(name + ".shown", True):
+            show_later(label, True, self.Screen)
+        if self.__Changed(name + ".font", self.__FontScale):
+            setter = getattr(ctrl, "SetTextFontSize", None)
+            if setter is not None:
+                setter(self.__FontScale)
+        want_color = color if color is not None else self.__Cache.get(name + ".want_color")
+        if want_color is not None and self.__Changed(name + ".color", want_color):
+            ctrl.SetTextColor(want_color)
 
     def __Toggle(self, name, sub, on):
         if self.__Changed(name, bool(on)):
@@ -245,14 +365,31 @@ class TreeCell(object):
                 return
             show_later(part, on, self.Screen)
 
+    def __SyncDotGeom(self, name, sub, part=None):
+        pos, size = dot_geom(name, self.__CellPx, self.Scale)
+        if self.__Cache.get(name + ".pos", _UNSET) == pos and self.__Cache.get(name + ".size", _UNSET) == size:
+            return
+        part = part if part is not None else self.__Part(sub, None)
+        if part is None:
+            return
+        if self.__Changed(name + ".pos", pos):
+            part.SetPosition(pos)
+        if self.__Changed(name + ".size", size):
+            full_size(part, size)
+            mark_dirty(self.Screen)
+
     def __Dot(self, name, sub, color):
-        """ 上标（2×2 的白色小方块）：给了颜色就染上显示，None 就藏起来 """
-        if not self.__Changed(name, tuple(color) if color else None):
+        """ 上标（随倍率缩放的白色小方块）：给了颜色就染上定位显示，None 就藏起来 """
+        color = tuple(color) if color else None
+        if not self.__Changed(name, color):
+            if color is not None:
+                self.__SyncDotGeom(name, sub)
             return
         part = self.__Part(sub, None)
         if part is None:
             self.__Forget(name)
             return
         if color:
-            part.asImage().SetSpriteColor(tuple(color))
+            part.asImage().SetSpriteColor(color)
+            self.__SyncDotGeom(name, sub, part)
         show_later(part, bool(color), self.Screen)

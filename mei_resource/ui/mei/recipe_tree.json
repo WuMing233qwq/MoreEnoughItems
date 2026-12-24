@@ -31,8 +31,8 @@
                     "anchor_from": "center",
                     "anchor_to": "center",
                     "size": [
-                        16,
-                        16
+                        "80%",
+                        "80%"
                     ],
                     "layer": 3
                 }
@@ -43,7 +43,10 @@
                     "texture": "textures/ui/mei/blank",
                     "anchor_from": "center",
                     "anchor_to": "center",
-                    "size": [16, 16],
+                    "size": [
+                        "80%",
+                        "80%"
+                    ],
                     "layer": 3,
                     "visible": false
                 }
@@ -51,15 +54,15 @@
             {
                 "count": {
                     "type": "label",
-                    "anchor_from": "bottom_right",
-                    "anchor_to": "bottom_right",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
                     "offset": [
-                        0,
-                        1
+                        -20,
+                        11
                     ],
                     "size": [
-                        "default",
-                        10
+                        "200%",
+                        "100%"
                     ],
                     "layer": 5,
                     "color": [
@@ -78,15 +81,15 @@
             {
                 "crafts": {
                     "type": "label",
-                    "anchor_from": "bottom_right",
-                    "anchor_to": "bottom_right",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
                     "offset": [
-                        0,
-                        1
+                        -20,
+                        11
                     ],
                     "size": [
-                        "default",
-                        10
+                        "200%",
+                        "100%"
                     ],
                     "layer": 5,
                     "visible": false,
@@ -113,8 +116,8 @@
                         -1
                     ],
                     "size": [
-                        "default",
-                        10
+                        "250%",
+                        "100%"
                     ],
                     "layer": 5,
                     "visible": false,
@@ -133,15 +136,15 @@
             {
                 "fold": {
                     "type": "label",
-                    "anchor_from": "bottom_left",
-                    "anchor_to": "bottom_left",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
                     "offset": [
                         1,
-                        1
+                        11
                     ],
                     "size": [
-                        "default",
-                        10
+                        "250%",
+                        "100%"
                     ],
                     "layer": 5,
                     "visible": false,
@@ -160,10 +163,10 @@
             {
                 "badge": {
                     "type": "image",
-                    "anchor_from": "top_right",
-                    "anchor_to": "top_right",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
                     "offset": [
-                        -2,
+                        16,
                         2
                     ],
                     "size": [
@@ -766,6 +769,151 @@
                                                                 }
                                                             }
                                                         ]
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "pinch_bg": {
+                                            "type": "panel",
+                                            "anchor_from": "top_left",
+                                            "anchor_to": "top_left",
+                                            "size": [
+                                                "100%",
+                                                "100%"
+                                            ],
+                                            "layer": 18,
+                                            "visible": false,
+                                            "controls": [
+                                                {
+                                                    "p0": {
+                                                        "type": "button",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            "50%",
+                                                            "50%"
+                                                        ],
+                                                        "layer": 1,
+                                                        "consume_hover_events": false,
+                                                        "is_handle_button_move_event": true,
+                                                        "button_mappings": []
+                                                    }
+                                                },
+                                                {
+                                                    "p1": {
+                                                        "type": "button",
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "size": [
+                                                            "50%",
+                                                            "50%"
+                                                        ],
+                                                        "layer": 1,
+                                                        "consume_hover_events": false,
+                                                        "is_handle_button_move_event": true,
+                                                        "button_mappings": []
+                                                    }
+                                                },
+                                                {
+                                                    "p2": {
+                                                        "type": "button",
+                                                        "anchor_from": "bottom_left",
+                                                        "anchor_to": "bottom_left",
+                                                        "size": [
+                                                            "50%",
+                                                            "50%"
+                                                        ],
+                                                        "layer": 1,
+                                                        "consume_hover_events": false,
+                                                        "is_handle_button_move_event": true,
+                                                        "button_mappings": []
+                                                    }
+                                                },
+                                                {
+                                                    "p3": {
+                                                        "type": "button",
+                                                        "anchor_from": "bottom_right",
+                                                        "anchor_to": "bottom_right",
+                                                        "size": [
+                                                            "50%",
+                                                            "50%"
+                                                        ],
+                                                        "layer": 1,
+                                                        "consume_hover_events": false,
+                                                        "is_handle_button_move_event": true,
+                                                        "button_mappings": []
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "zoom_bar": {
+                                            "type": "stack_panel",
+                                            "anchor_from": "bottom_left",
+                                            "anchor_to": "bottom_left",
+                                            "offset": [
+                                                4,
+                                                -4
+                                            ],
+                                            "size": [
+                                                "100%c",
+                                                14
+                                            ],
+                                            "layer": 45,
+                                            "orientation": "horizontal",
+                                            "controls": [
+                                                {
+                                                    "zoom_out@MeiRecipeTree.flat_button": {
+                                                        "$flat_size": [
+                                                            14,
+                                                            14
+                                                        ],
+                                                        "$pressed_button_name": "button.mei.tree.zoom_out"
+                                                    }
+                                                },
+                                                {
+                                                    "gap_0": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            2,
+                                                            14
+                                                        ],
+                                                        "layer": 1
+                                                    }
+                                                },
+                                                {
+                                                    "zoom_reset@MeiRecipeTree.flat_button": {
+                                                        "$flat_size": [
+                                                            28,
+                                                            14
+                                                        ],
+                                                        "$pressed_button_name": "button.mei.tree.zoom_reset"
+                                                    }
+                                                },
+                                                {
+                                                    "gap_1": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            2,
+                                                            14
+                                                        ],
+                                                        "layer": 1
+                                                    }
+                                                },
+                                                {
+                                                    "zoom_in@MeiRecipeTree.flat_button": {
+                                                        "$flat_size": [
+                                                            14,
+                                                            14
+                                                        ],
+                                                        "$pressed_button_name": "button.mei.tree.zoom_in"
                                                     }
                                                 }
                                             ]
