@@ -156,9 +156,15 @@ class UIMainNode(UIScriptMain):
 		else:
 			# 被盖住时藏过整个覆盖层（注入的界面，floating/hosts.py），两个方向都写（引擎结论 §22），并入末尾单次 flush
 			show_later(mei_root, True, self.ScreenNode)
+			# 配方页外壳跨开关存活：若上次异常关闭时仍处于显示态，开界面时兜底藏回
+			recipe_details_control = self.GetRootBaseUIControl(RecipeDetailsPath.Root)
+			if recipe_details_control is not None:
+				get_visible = getattr(recipe_details_control, "GetVisible", None)
+				if not callable(get_visible) or get_visible():
+					show_later(recipe_details_control, False, self.ScreenNode)
 
-		# 上次开着配方页时界面没正常关：原版主内容可能还藏着，显回来（只还原 MEI 自己藏的）
-		self.ShowMainContent(True)
+		# 上次开着配方页时界面没正常关：原版主内容可能还藏着，显回来（只还原 MEI 自己藏的），并入末尾单次 flush
+		self.ShowMainContent(True, defer=True)
 
 		# 物品栏、收藏栏的显隐归悬浮窗控制器（FloatController.Apply，两个方向都写）；注入的界面以悬浮窗起步，第一次展开才建
 		if self.Kind in (KIND_SUPPORTED, KIND_SCREEN):
@@ -338,6 +344,7 @@ class UIMainNode(UIScriptMain):
 		代理参数 AllowChangeVisible 允许的话把它藏起来。配方页开着时再打开别的物品（只是切换）不重复做；关的时候 OnRecipeDetailsClosed 全部还原
 		"""
 		if self.RecipeAdaptive:
+			flush()
 			return
 		self.RecipeAdaptive = True
 		target = self.VisiblePath or ""
@@ -348,7 +355,12 @@ class UIMainNode(UIScriptMain):
 			# always：悬浮窗管事、不避让原版界面时也照样避让配方页
 			self.RegisterAdaptiveControl(path=path, key=RECIPE_ADAPTIVE_KEY + path, always=True)
 		if target and self.AllowChangeVisible.get(MAIN_CONTENT_CONTROL, True):
-			self.ShowMainContent(False)
+			self.ShowMainContent(False, defer=True)
+		# 合并配方页外壳创建/显示、内部 grid 创建与原版主内容隐藏为单次整屏刷新，确保后续避让量到真实矩形
+		flush()
+		details = getattr(self, "RecipeDetailsIns", None)
+		if details is not None and getattr(details, "Created", False):
+			details.InitContentSize()
 		self.RefreshAvoidance()
 
 	def OnRecipeDetailsClosed(self):
@@ -361,10 +373,11 @@ class UIMainNode(UIScriptMain):
 		for key in self.SuspendedContent:
 			self.SetAdaptiveControlEnabled(key, True)
 		self.SuspendedContent = []
-		self.ShowMainContent(True)
+		self.ShowMainContent(True, defer=True)
+		flush()
 		self.RefreshAvoidance()
 
-	def ShowMainContent(self, on):  # type: (bool) -> None
+	def ShowMainContent(self, on, defer=False):  # type: (bool, bool) -> None
 		"""
 		配方页开着时藏的那一块（VisiblePath：代理参数 VisibleControlPath，不写就是主内容）的显隐，两个方向都走这里。
 		藏了就记进模块级的表（_HIDDEN_MAIN，按 screenDef）；显的时候**只显表里记着的那一块** —— MEI 没藏过的（原版自己藏起来的）
@@ -378,7 +391,10 @@ class UIMainNode(UIScriptMain):
 		control = self.GetUIControl(path)
 		if control is None:
 			return
-		control.SetVisible(on)
+		if defer:
+			show_later(control, on, self.ScreenNode)
+		else:
+			control.SetVisible(on)
 		self.MainContentHidden = not on
 		if on:
 			_HIDDEN_MAIN.pop(screen_def, None)
@@ -458,13 +474,22 @@ class UIMainNode(UIScriptMain):
 			self.Tooltip.OnDestroy()
 			self.Tooltip = None
 		flush()  # 收起菜单、tooltip 写的显隐（没当场刷新）：刷新一次
-		# 开着配方页关的界面：先把避让目标与原版主内容的显隐还原（界面状态跨开关存活，引擎结论 §22）
-		self.OnRecipeDetailsClosed()
-		recipe_details_control = self.GetRootBaseUIControl(RecipeDetailsPath.Root)
-		if recipe_details_control:
-			self.RemoveChildControl(recipe_details_control)
-
+		# 开着配方页关的界面：先拆脚本与绑定、隐藏外壳复用（托管容器仍移除），再统一还原主内容并单次 flush（引擎结论 §22）
+		was_hosted = bool(self.RecipeDetailsIns and self.RecipeDetailsIns.Created
+		                  and self.RecipeDetailsIns.HostedHost is not None)
 		self.DestroyScripts()
+		recipe_details_control = self.GetRootBaseUIControl(RecipeDetailsPath.Root)
+		if recipe_details_control is not None:
+			if was_hosted:
+				recipes_ctrl = self.GetRootBaseUIControl(RecipeDetailsPath.Recipes)
+				if recipes_ctrl is not None:
+					self.RemoveChildControl(recipes_ctrl)
+				self.RecipeDetailsIns.ResetShellCache()
+			get_visible = getattr(recipe_details_control, "GetVisible", None)
+			if not callable(get_visible) or get_visible():
+				show_later(recipe_details_control, False, self.ScreenNode)
+		self.OnRecipeDetailsClosed()
+		flush()
 
 		# 关界面刷盘点: Store.Flush(force=False) 会在有改动时跳过 2s 防抖立刻落盘, 无改动则零写盘开销;
 		# PrefsManager.FlushUrgent() 避免仅因 open_count 递增而每次关背包同步写盘（open_count 走防抖与退世界兜底）

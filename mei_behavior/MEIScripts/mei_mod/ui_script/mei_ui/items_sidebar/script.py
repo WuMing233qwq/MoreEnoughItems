@@ -18,6 +18,8 @@
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
 
+import time
+
 import mod.client.extraClientApi as clientApi
 
 from MEIScripts.constants.texts import BookmarkText
@@ -26,6 +28,8 @@ from MEIScripts.common.classes.types import Item
 from MEIScripts.mei_mod.state import BookmarkManager, BookmarkResolver, CacheManager
 from MEIScripts.mei_mod.state.settings import IsHistoryVisible
 from MEIScripts.mei_mod.ui_script.layout import GroupBorderCalculator
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, show_later
+from MEIScripts.mei_mod.ui_script.mei_ui.common import base as _base_mod
 from MEIScripts.mei_mod.ui_script.mei_ui.common.base import BaseItemsGridScript
 from MEIScripts.mei_mod.ui_script.mei_ui.items_sidebar.controls import (
     BookmarkItemPanel, BookmarkItemsGrid, BroderItemPanel, HistoryItemsGrid,
@@ -33,7 +37,7 @@ from MEIScripts.mei_mod.ui_script.mei_ui.items_sidebar.controls import (
 from MEIScripts.mei_mod.ui_script.mei_ui.items_sidebar.modules import BookmarkPager, build_pages, frame_key, highlight_key
 from MEIScripts.mei_mod.ui_script.mei_ui.modes.manager import ModeManager
 from MEIScripts.utils import utilities
-from MEIScripts.utils.text import native_str
+from MEIScripts.utils.text import error_text, native_str
 
 ViewBinder = clientApi.GetViewBinderCls()
 
@@ -111,6 +115,9 @@ class ItemsSidebarScript(BaseItemsGridScript):
         self.__BookmarkEdges = {}  # type: dict  # 当前页：格子下标 -> 分组外轮廓的边
         self.__BookmarkRevision = None  # 上次排版时收藏的改动计数，变了就重排
         self.__HighlightKey = None  # type: str or None  # 修饰键高亮：高亮的是哪一条收藏（layout.highlight_key）
+        self.__GridsControl = None  # 收藏与最近浏览共同的 stack_panel 容器：空收藏 Grid 隐藏时借它量遮挡起点
+        self.__BookmarksVisible = True  # type: bool  # 收藏 Grid 当前是否非空可见（空时隐藏削减渲染开销）
+        self.__HistoryGridVisible = True  # type: bool  # 最近浏览 Grid 当前是否非空可见（空时隐藏削减渲染开销）
 
         self.BookmarksRows = 1
         self.HistoryRows = HISTORY_ROWS
@@ -138,6 +145,7 @@ class ItemsSidebarScript(BaseItemsGridScript):
         self.WrapperControl = self.MainNode.GetUIControl(UiPathConst.LeftWrapper)
         self.TopControl = self.MainNode.GetUIControl(ItemsSidebarPath.Top)
         self.BottomControl = self.MainNode.GetUIControl(ItemsSidebarPath.Bottom)
+        self.__GridsControl = self.MainNode.GetUIControl(ItemsSidebarPath.Root + "/items/grids")
 
         self.PageUpBtnControl = self.MainNode.GetUIControl(ItemsSidebarPath.PageUpBtn, "button")
         self.PageDownBtnControl = self.MainNode.GetUIControl(ItemsSidebarPath.PageDownBtn, "button")
@@ -179,8 +187,122 @@ class ItemsSidebarScript(BaseItemsGridScript):
         self.HistoryRows = HISTORY_ROWS if self.HistoryShown else 0
         panel = self.MainNode.GetUIControl(ItemsSidebarPath.HistoryPanel)
         if panel is not None and panel.GetVisible() != self.HistoryShown:
-            panel.SetVisible(self.HistoryShown)
+            show_later(panel, self.HistoryShown, getattr(self.MainNode, "ScreenNode", None))
         return self.HistoryShown
+
+    def __GridEffectiveShown(self, grid):  # type: (any) -> bool
+        """ 这个 grid 实际是否处于可见状态：侧栏收起或自身因空隐藏时都算不可见（不自检、不问 GetGridItem）"""
+        if not self.Shown:
+            return False
+        if grid is self.BookmarksGridIns:
+            return bool(self.__BookmarksVisible)
+        if grid is self.HistoryGridIns:
+            return bool(self.__HistoryGridVisible)
+        return True
+
+    def __SetControlVisibleDeferred(self, control, on):  # type: (any, bool) -> bool
+        """ 按需写控件显隐（forceUpdate=False + mark_dirty）；状态未变或无接口时返回 False """
+        if control is None:
+            return False
+        set_visible = getattr(control, "SetVisible", None)
+        if not callable(set_visible):
+            return False
+        get_visible = getattr(control, "GetVisible", None)
+        if callable(get_visible) and bool(get_visible()) == bool(on):
+            return False
+        screen = getattr(self.MainNode, "ScreenNode", None) if self.MainNode else None
+        show_later(control, bool(on), screen)
+        return True
+
+    def __SyncBookmarksVisible(self, visible, push_on_show=True, flush_now=False):  # type: (bool, bool, bool) -> None
+        """ 空收藏页按需隐藏收藏 Grid；从空变非空时先刷新显回再补推行列数，避免藏着推被引擎丢弃（引擎结论 §22/§27/§38）"""
+        visible = bool(visible)
+        was_visible = self.__BookmarksVisible
+        self.__BookmarksVisible = visible
+        grid = self.BookmarksGridIns
+        if grid is None:
+            return
+        grid.Shown = self.__GridEffectiveShown(grid)
+        changed = self.__SetControlVisibleDeferred(getattr(grid, "Control", None), visible)
+        if visible and self.Shown and (not was_visible or changed):
+            if flush_now and changed:
+                flush()
+            if push_on_show and self.Layout is not None:
+                grid.SetGridDimension(self.Layout.Cols, self.BookmarksRows, True)
+
+    def __SyncHistoryGridVisible(self, visible, push_on_show=True, flush_now=False):  # type: (bool, bool, bool) -> None
+        """ 浏览历史为空时按需隐藏历史 Grid（不干扰 IsHistoryVisible 开关对 HistoryPanel 的控制，引擎结论 §22/§27/§38）"""
+        visible = bool(visible)
+        was_visible = self.__HistoryGridVisible
+        self.__HistoryGridVisible = visible
+        grid = self.HistoryGridIns
+        if grid is None:
+            return
+        grid.Shown = self.__GridEffectiveShown(grid)
+        changed = self.__SetControlVisibleDeferred(getattr(grid, "Control", None), visible)
+        if visible and self.Shown and (not was_visible or changed):
+            if flush_now and changed:
+                flush()
+            if push_on_show and self.Layout is not None and self.HistoryRows > 0:
+                grid.SetGridDimension(self.Layout.Cols, self.HistoryRows, True)
+
+    def HasVisibleGrids(self):  # type: () -> bool
+        """ 左侧栏是否有至少一个非空可见的 Grid（供 FocusAt 判断中间区域是否实心）"""
+        return bool(self.__BookmarksVisible) or (self.HistoryGridIns is not None and bool(self.__HistoryGridVisible))
+
+    def CheckGrids(self):
+        """ 覆盖基类自检：隐藏的空 grid 保持 Shown=False，不触发 GetGridItem 报错日志（引擎结论 §38）"""
+        now = time.time()
+        for grid in self.GetItemGrids():
+            grid.Shown = self.__GridEffectiveShown(grid)
+            try:
+                message = grid.SelfCheck(now)
+            except Exception as e:  # noqa
+                message = "自检失败: {}".format(error_text(e))
+            if message:
+                _base_mod.logger.warn("[MEI/grid] {}: {}".format(grid.CollectionName, message))
+
+    def SetShown(self, on):  # type: (bool) -> None
+        """ 同步侧栏整体显隐，同时保留空 grid 的隐藏态，避免对空 grid 补推行列数 """
+        was, self.Shown = self.Shown, bool(on)
+        for grid in self.GetItemGrids():
+            grid.Shown = self.__GridEffectiveShown(grid)
+        if self.Shown and not was:
+            self.Revive()
+
+    def Revive(self):
+        if not self.Inited:
+            return
+        for grid in self.GetItemGrids():
+            if self.__GridEffectiveShown(grid):
+                grid.Revive()
+        self.RefreshAvoidance()
+
+    def _ComputeOccludedSlotsForGrid(self, grid_control, cols, rows, item_size, applied=True):
+        """
+        收藏 Grid 因空隐藏时，用其紧贴的父容器 grids 量起点；
+        最近浏览 Grid 刚从空恢复且高度尚未重排到 rows * item_size 时，从 grids 底边反算起点（引擎结论 §60）
+        """
+        if not grid_control or not self.MainNode:
+            return set()
+        if (self.BookmarksGridIns is not None and grid_control is self.BookmarksGridIns.Control
+                and not self.__BookmarksVisible and self.__GridsControl is not None):
+            grid_control = self.__GridsControl
+        elif (self.HistoryGridIns is not None and grid_control is self.HistoryGridIns.Control
+                and self.__GridsControl is not None and rows > 0 and item_size > 0):
+            expected_h = rows * item_size
+            try:
+                actual_h = utilities.GetControlSizeInt(grid_control)[1]
+            except Exception:  # noqa
+                actual_h = 0
+            if not self.__HistoryGridVisible or actual_h != expected_h:
+                grids_x, grids_y = utilities.GetControlPosInt(self.__GridsControl)
+                grids_h = utilities.GetControlSizeInt(self.__GridsControl)[1]
+                pos_y = grids_y + max(0, grids_h - expected_h)
+                return self.MainNode.DetectAdaptiveOccludedSlots(
+                    grids_x, pos_y, cols, rows, item_size, applied=applied)
+        return BaseItemsGridScript._ComputeOccludedSlotsForGrid(
+            self, grid_control, cols, rows, item_size, applied=applied)
 
     def InitModeButton(self):
         """
@@ -228,6 +350,7 @@ class ItemsSidebarScript(BaseItemsGridScript):
         self.__BookmarkCells = cells
         self.__BookmarkEdges = edges
         self.__BookmarkRevision = BookmarkManager.Revision()
+        self.__SyncBookmarksVisible(bool(cells), push_on_show=True, flush_now=bool(cells) and self.Timer is not None)
 
     def RefreshBookmarks(self, force=False):  # type: (bool) -> bool
         """ 收藏有改动（增删改、切页签、换存储位置）才重排，没改动不碰控件 """
@@ -280,10 +403,23 @@ class ItemsSidebarScript(BaseItemsGridScript):
         if current_wrapper_size != wrapper_size:
             self.WrapperControl.SetSize(wrapper_size, True)
 
-        # 两个 grid 的高在 JSON 里写的 default（行列数 × 格子），推了行列数尺寸就跟着变（引擎结论 §28）
-        self.BookmarksGridIns.SetGridDimension(layout.Cols, self.BookmarksRows, False)
+        # 两个 grid 的高在 JSON 里写的 default（行列数 × 格子），推了行列数尺寸就跟着变（引擎结论 §28）；
+        # 内容为空时先隐藏并跳过推行列数，避免空侧栏在引擎里实例化整屏空格子
+        has_bookmarks = bool(BookmarkManager.Entries())
+        self.__SyncBookmarksVisible(has_bookmarks, push_on_show=False, flush_now=False)
+        if has_bookmarks:
+            self.BookmarksGridIns.SetGridDimension(layout.Cols, self.BookmarksRows, False)
+        else:
+            self.BookmarksGridIns.Cols = layout.Cols
+            self.BookmarksGridIns.Rows = self.BookmarksRows
         if self.HistoryGridIns:
-            self.HistoryGridIns.SetGridDimension(layout.Cols, self.HistoryRows, False)
+            has_history = bool(CacheManager.GetHistory())
+            self.__SyncHistoryGridVisible(has_history, push_on_show=False, flush_now=False)
+            if has_history:
+                self.HistoryGridIns.SetGridDimension(layout.Cols, self.HistoryRows, False)
+            else:
+                self.HistoryGridIns.Cols = layout.Cols
+                self.HistoryGridIns.Rows = self.HistoryRows
 
         if self.ItemsPage:
             self.ItemsPage.Rows = self.BookmarksRows
@@ -457,6 +593,24 @@ class ItemsSidebarScript(BaseItemsGridScript):
         ):
             return False
 
+        if not history_items:
+            self.__SyncHistoryGridVisible(False, push_on_show=False, flush_now=False)
+            if not force and self.__LastHistoryItemsSignature == item_signature and self.__LastHistoryGridShape == grid_shape:
+                self.__LastHistoryAdaptiveVersion = adaptive_version
+                return False
+            self.__LastHistorySignature = (grid_shape, (), item_signature)
+            self.__LastHistoryItemsSignature = item_signature
+            self.__LastHistoryAdaptiveVersion = adaptive_version
+            self.__LastHistoryGridShape = grid_shape
+            self.__HistoryOccludedSlots = set()
+            self.__HistoryVisibleSlotMap = {}
+            self.__HistoryBorderEdges = {}
+            self.HistoryItems = []
+            if self.HistoryGridIns and self.HistoryGridIns.ItemPanels:
+                self.HistoryGridIns.ClearItemPanels()
+            return True
+
+        self.__SyncHistoryGridVisible(True, push_on_show=True, flush_now=self.Timer is not None)
         occluded_slots = self.__GetHistoryOccludedSlots()
         signature = (
             grid_shape,

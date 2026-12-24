@@ -26,11 +26,13 @@ from MEIScripts.constants.codes import QueryConst
 from MEIScripts.constants.texts import BookmarkText
 from MEIScripts.mei_mod.state import BookmarkResolver
 from MEIScripts.mei_mod.state.settings import IsAdaptiveEnabled
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, mark_dirty, show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.core.adaptive import AdaptiveControlRegistry, AdaptiveGeometryCache
 from MEIScripts.mei_mod.ui_script.mei_ui.core.focus import FocusTarget, item_from_hit
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details.modules.feedback import NotifyNoRecipes
 from MEIScripts.mei_mod.ui_script.proxy.focus.manager import FocusManager, GetCursorPos
 from MEIScripts.mei_mod.ui_script.proxy.focus.providers import FocusProviders
+from MEIScripts.mei_mod.ui_script.proxy.focus.search import contains, control_rect
 from MEIScripts.utils import utilities
 from MEIScripts.utils.text import native_str
 
@@ -138,20 +140,37 @@ class UIScriptMain(object):
             NotifyNoRecipes(item, query_by)
             return False
 
-        if not self.GetRootBaseUIControl(RecipeDetailsPath.Root):
+        screen = getattr(self, "ScreenNode", None)
+        root_ctrl = self.GetRootBaseUIControl(RecipeDetailsPath.Root)
+        if root_ctrl is None:
             self.CreateChildControl(
                 "MeiRecipeDetails" + ".recipe_details_ui",
                 "recipe_details",
                 mei_root,
-                True
+                False
             )
+            mark_dirty(screen)
+            reset = getattr(self.RecipeDetailsIns, "ResetShellCache", None)
+            if callable(reset):
+                reset()
+        else:
+            # 复用隐藏的外壳时显式显回来（引擎结论 §22）；已经可见则不重复写
+            get_visible = getattr(root_ctrl, "GetVisible", None)
+            set_visible = getattr(root_ctrl, "SetVisible", None)
+            if callable(set_visible) and (not callable(get_visible) or not get_visible()):
+                show_later(root_ctrl, True, screen)
         if not self.RecipeDetailsIns.Created:
             self.RecipeDetailsIns.OnCreate()
 
-        shown = self.RecipeDetailsIns.ApplyQueryResult(
-            item, query_by, result, prefer_type=prefer_type, focus_id=focus_id)
+        self.RecipeDetailsIns._DeferFlush = True  # noqa
+        try:
+            shown = self.RecipeDetailsIns.ApplyQueryResult(
+                item, query_by, result, prefer_type=prefer_type, focus_id=focus_id)
+        finally:
+            self.RecipeDetailsIns._DeferFlush = False  # noqa
         # 配方页开着：物品栏、收藏栏改为避让它，原版主内容按代理参数藏起来（core/node.py）；已经开着时只是切换，不重复做
         self.OnRecipeDetailsShown()
+        flush()
         return shown
 
     def FocusAtCursor(self):  # type: () -> FocusTarget
@@ -176,10 +195,77 @@ class UIScriptMain(object):
             hit = FocusProviders.Ask(self.ScreenNode, pos[0], pos[1])
             if hit is not None:
                 return FocusTarget(pos, hit, None, item_from_hit(hit))
+        if self._PointInMeiPanel(pos[0], pos[1]):
+            return FocusTarget(pos)
         hit = FocusManager.Query(self.ScreenNode, pos[0], pos[1], self.FocusRoots(), self.FocusExclude())
         if hit is None:
             return FocusTarget(pos)
         return FocusTarget(pos, hit, None, item_from_hit(hit))
+
+    @staticmethod
+    def _ControlVisible(control):  # type: (any) -> bool
+        if control is None:
+            return False
+        getter = getattr(control, "GetVisible", None)
+        if not callable(getter):
+            return True
+        try:
+            return bool(getter())
+        except Exception:  # noqa
+            return False
+
+    def _InAdaptiveRect(self, x, y):  # type: (float, float) -> bool
+        """ 坐标落在当前可见的原版避让矩形内时返回 True，避免拦住避让空位底下露出的原版槽位 """
+        for rect in self.GetAdaptiveVisibleRects():
+            if not rect:
+                continue
+            if rect[0][0] <= x < rect[1][0] and rect[0][1] <= y < rect[1][1]:
+                return True
+        return False
+
+    def _PointInMeiPanel(self, x, y):  # type: (float, float) -> bool
+        """
+        坐标已落在当前可见的 MEI 面板（打开着的配方页 / 右侧栏 / 左侧栏）内但未命中任何 MEI 格子时早退，
+        避免在侧栏缝隙或空白处穿透走 FocusManager.Query 递归扫描原版控件树。
+        悬浮窗收起、侧栏隐藏或非悬浮态关闭自适应时不拦截；侧栏与可见原版内容交叠处仍交原版查询；
+        左栏空 Grid 均隐藏时仅拦截上下栏矩形，不吞中间透明空白
+        """
+        details = self.RecipeDetailsIns
+        if details is not None and getattr(details, "Created", False):
+            screen_ctrl = self.GetRootBaseUIControl(RecipeDetailsPath.Screen) if self.ScreenNode is not None else None
+            station_ctrl = getattr(details, "CraftingItemsControl", None)
+            for control in (screen_ctrl, station_ctrl):
+                if self._ControlVisible(control):
+                    rect = control_rect(control)
+                    if rect is not None and contains(rect, x, y):
+                        return True
+
+        suppressed = self.AvoidanceSuppressed()
+        if not suppressed and not IsAdaptiveEnabled():
+            return False
+
+        for side in (self.ItemsBrowserIns, self.ItemsSidebarIns):
+            if side is None or not getattr(side, "Inited", False) or not getattr(side, "Shown", True):
+                continue
+            wrapper = getattr(side, "WrapperControl", None)
+            if not self._ControlVisible(wrapper):
+                continue
+            rect = control_rect(wrapper)
+            if rect is None or not contains(rect, x, y):
+                continue
+            has_grids = getattr(side, "HasVisibleGrids", None)
+            if callable(has_grids) and not has_grids():
+                hit_bar = False
+                for bar in (getattr(side, "TopControl", None), getattr(side, "BottomControl", None)):
+                    if self._ControlVisible(bar):
+                        bar_rect = control_rect(bar)
+                        if bar_rect is not None and contains(bar_rect, x, y):
+                            hit_bar = True
+                            break
+                if not hit_bar:
+                    continue
+            return suppressed or not self._InAdaptiveRect(x, y)
+        return False
 
     def FocusRoots(self):  # type: () -> list
         """ 焦点探针递归找的起点：原版的根面板（RootPath）。主节点（core/node.py）按界面种类覆写（强制兼容的界面另找）"""

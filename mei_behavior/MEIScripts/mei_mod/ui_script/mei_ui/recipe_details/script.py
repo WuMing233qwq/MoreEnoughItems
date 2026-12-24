@@ -31,6 +31,7 @@ from MEIScripts.mei_mod.state import BookmarkManager, CacheManager, PinManager
 from MEIScripts.mei_mod.ui_script.controls.item import ItemsGrid
 from MEIScripts.mei_mod.ui_script.controls.item import ItemPanel
 from MEIScripts.mei_mod.ui_script.mei_ui import context
+from MEIScripts.mei_mod.ui_script.mei_ui.blocks.writer import flush, mark_dirty, show_later
 from MEIScripts.mei_mod.ui_script.mei_ui.hotkeys.binds import WheelTaken
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details import actions
 from MEIScripts.mei_mod.ui_script.mei_ui.recipe_details.controls.button import (
@@ -58,6 +59,18 @@ from MEIScripts.utils.sequence import recipe_id
 from MEIScripts.utils.text import error_text, native_str, to_unicode
 
 ViewBinder = clientApi.GetViewBinderCls()
+
+_SHELL_RECIPES_DEF = {}
+""" screenDef -> 复用的配方页外壳里当前保留的标准 RECIPES_GRID 定义名（托管容器不入表，每次换新）"""
+
+_HOSTED_SERIAL = 0
+
+
+def _next_hosted_serial():  # type: () -> int
+    """ 托管容器的单调代号：跨界面开关也不重复，避免托管者把新容器误判成旧容器 """
+    global _HOSTED_SERIAL
+    _HOSTED_SERIAL += 1
+    return _HOSTED_SERIAL
 
 
 def script_row_limit(category_id):  # type: (str) -> int
@@ -186,6 +199,7 @@ class RecipeDetailsScript(object):
         self.HostedPending = False  # type: bool
         """ 容器刚建好：等下一帧（排好了、量得到配方页的高）再分页、画第一页（PollHostedPage，主节点每帧调）"""
         self.HostedSerial = 0  # type: int  # 容器的代号，每建一次加一（HostedPage.Serial）
+        self._DeferFlush = False  # type: bool  # 外层批量打开配方页时延后统一 flush，合并为单次整屏重排
 
         self.GetTypeTabIdAuxWrapper = None
         self.GetTypeTabTextureWrapper = None
@@ -271,7 +285,36 @@ class RecipeDetailsScript(object):
 
     def InitContentSize(self):
         """ 初始化获取主控件尺寸 """
+        if self.MainContentControl is None:
+            return
         self.MainContentWidth, self.MainContentHeight = utilities.GetControlSizeInt(self.MainContentControl)
+
+    def _ScreenKey(self):  # type: () -> str
+        main = self.MainNode
+        if main is None:
+            return ""
+        getter = getattr(main, "GetScreenDef", None)
+        if not callable(getter):
+            return ""
+        try:
+            return getter() or ""
+        except Exception:  # noqa
+            return ""
+
+    def _GetShellRecipesDef(self):  # type: () -> str
+        key = self._ScreenKey()
+        return _SHELL_RECIPES_DEF.get(key, "") if key else ""
+
+    def _SetShellRecipesDef(self, control_def):  # type: (str) -> None
+        key = self._ScreenKey()
+        if key and control_def:
+            _SHELL_RECIPES_DEF[key] = control_def
+
+    def ResetShellCache(self):  # type: () -> None
+        """ 清除当前界面外壳里记录的 RECIPES_GRID 定义（新建外壳或移除托管容器后调）"""
+        key = self._ScreenKey()
+        if key:
+            _SHELL_RECIPES_DEF.pop(key, None)
 
     def InitScript(self):
         if self.Created:
@@ -395,16 +438,24 @@ class RecipeDetailsScript(object):
 
     def DestroyScript(self):
         self.StopAnimTimer()
-        self.Bindings.UnbindAll()
+        if self.Bindings is not None:
+            self.Bindings.UnbindAll()
         self.ClearUICache()
         self.HostedHost = None
         self.HostedPending = False
 
-        self.StationItemsGridIns.UnbindAll()
-        self.RecipesGridBind.Destroy()
-        self.RecipesGridBind = None
-        self.RecipeActionBind.Destroy()
-        self.RecipeActionBind = None
+        if self.StationItemsGridIns is not None:
+            self.StationItemsGridIns.UnbindAll()
+            clear_panels = getattr(self.StationItemsGridIns, "ClearItemPanels", None)
+            if callable(clear_panels):
+                clear_panels()
+            self.StationItemsGridIns = None
+        if self.RecipesGridBind is not None:
+            self.RecipesGridBind.Destroy()
+            self.RecipesGridBind = None
+        if self.RecipeActionBind is not None:
+            self.RecipeActionBind.Destroy()
+            self.RecipeActionBind = None
 
         self.ControlDef = ""
         self.RecipesPage = None
@@ -423,10 +474,31 @@ class RecipeDetailsScript(object):
         self.NoticeText = None
         self.ScanPending = []
         self.ScanEntry = None
+        self.StationKeys = None
+        self.StationItemsGridCols = 0
+        self.StationItemsGridRows = 0
+        self.MainContentWidth = 0
+        self.MainContentHeight = 0
+        self.RecipeHeight = 0
+        self.MaxRecipesInPage = 0
         self.RecipesGridControl = None
+        self.MainContentControl = None
+        self.CraftingItemsControl = None
+        self.TypeTabsControl = None
+        self.TypeTabAreaControl = None
+        self.TypeTabsGridControl = None
+        self.TabsPageUpBtn = None
+        self.TabsPageDownBtn = None
+        self.TitleLabelControl = None
+        self.PageLabelControl = None
+        self.PageUpBtn = None
+        self.PageDownBtn = None
+        self.CloseBtn = None
+        self.BackBtn = None
         self.TypeTabsGridReady = False
 
-        self.Events.UnlistenAll()
+        if self.Events is not None:
+            self.Events.UnlistenAll()
 
         self.Created = False
 
@@ -810,6 +882,7 @@ class RecipeDetailsScript(object):
     def UpdateBackButton(self):
         utilities.SetButtonEnable(
             self.BackBtn, bool(CacheManager.GetRecipeNav().Depth()))
+        mark_dirty(getattr(self, "ScreenNode", None))
 
 # 其他逻辑
 # ======================================================================================================================
@@ -873,10 +946,16 @@ class RecipeDetailsScript(object):
         self.CreateRecipesGrid(control_def)
         self.RecipeUIScriptCls = script_cls
         self.CurrentRecipes = recipes
+        if self.TitleLabelControl is not None and not self.NoticeText:
+            self.UpdateTitleLabel()
+        if self.PageLabelControl is not None:
+            self.PageLabelControl.SetText("")
 
         self.StationItemsGridIns.InitBindings()
 
         self.RecipeUIReady = True
+        if not self._DeferFlush:
+            flush()
 
     TYPE_TABS_PER_PAGE = 8
     """ 竖页签一页放几个的初值：页签区的高还没量到时用它（FitTypeTabs 量到了就换成量出来的）"""
@@ -1048,6 +1127,8 @@ class RecipeDetailsScript(object):
             self.RecipesPage = None
             self.HostedPending = False  # 整页重画过了，托管配方页不用再等
         self.UpdateRecipesGrid()
+        if self.HostedHost is None and not self.RecipesGridReady:
+            return
         if update_page:
             if self.BuildRecipesPage():
                 # 翻到了要定位的那一页（最后一页可能不满）：行数按这一页的条数重推，不然多出几行空壳
@@ -1142,12 +1223,23 @@ class RecipeDetailsScript(object):
             self.RecipeUIScriptList.append(build_script(cls, recipe))
 
     def CreateRecipesGrid(self, control_def):
-        """ 创建 RecipesGrid 控件 """
-        if control_def != self.ControlDef:
-            if self.RecipesGridControl:
-                self.MainNode.RemoveChildControl(self.RecipesGridControl)
-            self.MainNode.CreateChildControl(control_def, "recipes", self.MainContentControl, True)
+        """ 创建或复用 RecipesGrid 控件；延后刷新以便与开页流程合并为单次 UpdateScreen """
+        existing = self.RecipesGridControl
+        if existing is None:
+            existing = self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.Recipes)
+        saved_def = self.ControlDef or self._GetShellRecipesDef()
+        if existing is not None and saved_def == control_def:
+            self.RecipesGridControl = existing
             self.ControlDef = control_def
+        else:
+            if existing is not None:
+                self.MainNode.RemoveChildControl(existing)
+            self.RecipesGridControl = self.MainNode.CreateChildControl(
+                control_def, "recipes", self.MainContentControl, False)
+            mark_dirty(self.ScreenNode)
+            self.ControlDef = control_def
+            self.RecipeHeight = 0
+            self._SetShellRecipesDef(control_def)
 
         self.TypeTabsGridReady = False
 
@@ -1169,6 +1261,8 @@ class RecipeDetailsScript(object):
         self.MainContentHeight = utilities.GetControlSizeInt(self.MainContentControl)[1]
         max_height = self.MainContentHeight - self.RECIPES_TOP + 1
         recipe_height = self.RecipeHeight
+        if recipe_height <= 0:
+            return
 
         self.MaxRecipesInPage = max_height // recipe_height
         limit = script_row_limit(self.CurrentType)
@@ -1196,21 +1290,33 @@ class RecipeDetailsScript(object):
         self.HostedHost = host
         self.RecipeUIScriptCls = None
         self.CurrentRecipes = self.RecipesResult[crafting_type]
+        if self.TitleLabelControl is not None and not self.NoticeText:
+            self.UpdateTitleLabel()
+        if self.PageLabelControl is not None:
+            self.PageLabelControl.SetText("")
         self.CreateHostedContainer(getattr(host, "CONTAINER", "") or "mei_recipe_common.hosted_page")
         self.StationItemsGridIns.InitBindings()
         self.HostedPending = True
         self.RecipeUIReady = True
+        if not self._DeferFlush:
+            flush()
 
     def CreateHostedContainer(self, container_def):
         """ 在内容区建托管者的容器（名字和配方 grid 一样叫 recipes，占它的位置）；每次都换新的 """
-        if self.RecipesGridControl:
+        existing = self.RecipesGridControl
+        if existing is None:
+            existing = self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.Recipes)
+        if existing is not None:
             try:
-                self.MainNode.RemoveChildControl(self.RecipesGridControl)
+                self.MainNode.RemoveChildControl(existing)
             except Exception:  # noqa  已经不在了
                 pass
-        self.RecipesGridControl = self.MainNode.CreateChildControl(container_def, "recipes", self.MainContentControl, True)
+        self.ResetShellCache()
+        self.RecipesGridControl = self.MainNode.CreateChildControl(
+            container_def, "recipes", self.MainContentControl, False)
+        mark_dirty(self.ScreenNode)
         self.ControlDef = container_def
-        self.HostedSerial += 1
+        self.HostedSerial = _next_hosted_serial()
         self.TypeTabsGridReady = False
 
     def PollHostedPage(self):  # type: () -> bool
@@ -1293,7 +1399,9 @@ class RecipeDetailsScript(object):
         recipe_control = self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.FirstRecipe)
         if not recipe_control:
             return
-        self.RecipeHeight = utilities.GetControlSizeInt(recipe_control)[1]
+        height = utilities.GetControlSizeInt(recipe_control)[1]
+        if height > 0:
+            self.RecipeHeight = height
 
     def UpdateButtons(self):
         """ 更新按钮状态 """
@@ -1307,6 +1415,7 @@ class RecipeDetailsScript(object):
             button.SetVisible(tabs_enable, False)
         utilities.SetButtonEnable(self.PageUpBtn, page_enable)
         utilities.SetButtonEnable(self.PageDownBtn, page_enable)
+        mark_dirty(getattr(self, "ScreenNode", None))
 
 
 # 事件的回调
@@ -1359,13 +1468,26 @@ class RecipeDetailsScript(object):
         return bool(current) and bool(own) and current != own
 
     def Close(self, _=None):
-        """ 关闭配方界面；已经关过（+ 成交后排的下一拍关、紧接着又按了 ESC）就什么都不做 """
+        """ 关闭配方界面；已经关过就什么都不做。隐藏外壳复用，避免 RemoveChildControl 整屏重排 """
         if not getattr(self, "Created", False):
             return
+        was_hosted = self.HostedHost is not None
+        screen = self.ScreenNode
         self.DestroyScript()
+        if was_hosted:
+            recipes_ctrl = self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.Recipes)
+            if recipes_ctrl is not None:
+                try:
+                    self.MainNode.RemoveChildControl(recipes_ctrl)
+                except Exception:  # noqa
+                    pass
+            self.ResetShellCache()
+        root_ctrl = self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.Root)
+        if root_ctrl is not None:
+            show_later(root_ctrl, False, screen)
         # 物品栏、收藏栏改回避让原版内容，藏了的原版主内容显回来（core/node.py，代理参数 AllowChangeVisible）
         self.MainNode.OnRecipeDetailsClosed()
-        self.MainNode.RemoveChildControl(self.MainNode.GetRootBaseUIControl(RecipeDetailsPath.Root))
+        flush()
 
     def RecipesPageUp(self, _=None):
         """ 对当前浏览的配方向上翻页 """
