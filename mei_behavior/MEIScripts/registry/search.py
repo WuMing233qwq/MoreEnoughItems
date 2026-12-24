@@ -60,6 +60,8 @@ DEFAULT_NAMESPACE = u"minecraft"
 _COLOR_CODE = re.compile(u"§.", re.S)
 _SYMBOLS = re.compile(u"[\\W_]+", re.U)
 _LAST = float("inf")
+_EMPTY_SET = frozenset()
+_MATCH_ALL = object()
 
 
 class Term(object):
@@ -205,6 +207,23 @@ class __ItemSearchIndex(object):  # noqa
         self._pending_names = []  # type: list  # 后台分片同步队列（TickSync 消费）
         self._pending_version = -1  # type: int
         self._ns_cache = {}  # type: dict  # ItemId -> 命名空间 unicode（纯函数缓存，版本变化不失效但 Clear 清空）
+        self._ns_loose_cache = {}  # type: dict  # ItemId -> 命名空间去符号小写 unicode
+        self._id_loose_cache = {}  # type: dict  # ItemId -> (full_loose, short_loose)
+        self._side_items = None  # type: list or None  # Rebuild 显式传 items 时记录，版本变更/Clear 清空
+        self._exact_ready = False  # type: bool
+        self._exact_name_map = {}  # type: dict  # norm_name -> set(id(item))
+        self._exact_pinyin_map = {}  # type: dict  # norm_pinyin -> set(id(item))
+        self._exact_poly_fallback = []  # type: list  # [(min_len, max_len, norm_name, set(id(item)))]
+        self._ns_buckets = {}  # type: dict  # include_hidden -> [(ns_loose, set(id(item)))]
+        self._id_buckets = {}  # type: dict  # include_hidden -> [(full_loose, short_loose, id_or_tuple, is_multi)]
+
+    def _clear_side_tables(self):
+        self._exact_ready = False
+        self._exact_name_map.clear()
+        self._exact_pinyin_map.clear()
+        del self._exact_poly_fallback[:]
+        self._ns_buckets.clear()
+        self._id_buckets.clear()
 
     def __CanDelta(self, name_set):  # type: (set) -> bool
         """ 引擎实例与计数一致且旧集合是新集合子集时，仅增量追加新增名字 """
@@ -222,6 +241,9 @@ class __ItemSearchIndex(object):  # noqa
         """
         if items is None:
             items = ItemManager.GetItems()
+            self._side_items = None
+        else:
+            self._side_items = list(items)
         # 空名字要滤掉: Item.Info 取不到时会静默降级成空 ItemInfo(item.py:294),
         # 空条目喂进搜索引擎会变成一个能被任意查询命中的垃圾结果
         names = dedupe([item.Info.ItemName for item in items if item.Info.ItemName])
@@ -244,6 +266,7 @@ class __ItemSearchIndex(object):  # noqa
         self._count = len(names)
         self._version = ItemManager.Version()
         self._texts.clear()
+        self._clear_side_tables()
         if not delta_mode or added:
             logger.info("[MEI/search] 索引{}完成, {} 个名字 / {} 个物品".format(
                 "增量更新" if delta_mode else "重建", self._count, len(items)))
@@ -267,7 +290,9 @@ class __ItemSearchIndex(object):  # noqa
                     self._count = len(names)
                     self._version = version
                     self._pending_version = -1
+                    self._side_items = None
                     self._texts.clear()
+                    self._clear_side_tables()
                     return 0
             else:
                 self._engine.Clear()
@@ -284,7 +309,9 @@ class __ItemSearchIndex(object):  # noqa
             self._count = len(self._indexed_names)
             self._version = version
             self._pending_version = -1
+            self._side_items = None
             self._texts.clear()
+            self._clear_side_tables()
         return len(chunk)
 
     def Search(self, query, include_hidden=False):  # type: (str, bool) -> list
@@ -301,15 +328,60 @@ class __ItemSearchIndex(object):  # noqa
         names = [segment[0].Text for segment in plan if _is_plain(segment)]
         filters = sorted((segment for segment in plan if not _is_plain(segment)),
                          key=lambda segment: max(COSTS[term.Kind] for term in segment))
+        full_universe = not names
         universe = (self.__ByName(u" ".join(names), include_hidden) if names
                     else ItemManager.GetBrowsableItems(include_hidden))
-        if not filters:
+        if not filters or not universe:
             return universe
         cache = {}
-        items = [item for item in universe if all(self.__Passes(segment, item, universe, cache) for segment in filters)]
-        if names:
-            return items
-        return self.__RankByNames(items, filters, cache)
+        current = universe
+        for segment in filters:
+            if not current:
+                break
+            if len(segment) == 1:
+                term = segment[0]
+                kind = term.Kind
+                negate = term.Negate
+                if kind == KIND_TEXT:
+                    needle = term.Text
+                    texts = self._texts
+                    texts_get = texts.get
+                    matched = []
+                    append = matched.append
+                    for item in current:
+                        iid = id(item)
+                        cached = texts_get(iid)
+                        if cached is None or cached[0] is not item:
+                            try:
+                                text = _COLOR_CODE.sub(u"", to_unicode(item.HoverText)).lower()
+                            except Exception:  # noqa  悬停文字取不到（物品信息都没有）就当没有字
+                                text = u""
+                            cached = texts[iid] = (item, text, u"".join(lazy_pinyin(text)))
+                        if (needle in cached[1] or needle in cached[2]) != negate:
+                            append(item)
+                    current = matched
+                else:
+                    tkey = term.Key()
+                    hits = cache.get(tkey)
+                    if hits is None:
+                        hits = cache[tkey] = self.__Hits(term, universe, full_universe, include_hidden)
+                    if hits is _MATCH_ALL:
+                        if negate:
+                            current = []
+                    elif negate:
+                        if hits:
+                            current = [item for item in current if id(item) not in hits]
+                    else:
+                        if not hits:
+                            current = []
+                        else:
+                            current = [item for item in current if id(item) in hits]
+            else:
+                current = [item for item in current
+                           if self.__Passes(segment, item, universe, cache, full_universe, include_hidden)]
+        if not current or names:
+            return current
+        return self.__RankByNames(current, filters, cache)
 
     def Count(self):  # type: () -> int
         return self._count
@@ -323,6 +395,10 @@ class __ItemSearchIndex(object):  # noqa
         self._pending_names = []
         self._pending_version = -1
         self._ns_cache.clear()
+        self._ns_loose_cache.clear()
+        self._id_loose_cache.clear()
+        self._side_items = None
+        self._clear_side_tables()
         # 版本号也要清: 否则下次 Search 看版本没变, 会认为空索引是最新的
         self._version = -1
 
@@ -345,43 +421,256 @@ class __ItemSearchIndex(object):  # noqa
         # 按实例身份去重: 一个 Item 实例可能被多个搜索结果名索引到
         return dedupe(items, key=id)
 
-    def __Passes(self, segment, item, universe, cache):  # type: (list, any, list, dict) -> bool
+    def __Passes(self, segment, item, universe, cache, full_universe=False, include_hidden=False):
+        # type: (list, any, list, dict, bool, bool) -> bool
         """ 一段：几项里有一项满足（排除的项是「不命中」才算满足）"""
         for term in segment:
-            if self.__Matches(term, item, universe, cache) != term.Negate:
+            if self.__Matches(term, item, universe, cache, full_universe, include_hidden) != term.Negate:
                 return True
         return False
 
-    def __Matches(self, term, item, universe, cache):  # type: (Term, any, list, dict) -> bool
+    def __Matches(self, term, item, universe, cache, full_universe=False, include_hidden=False):
+        # type: (Term, any, list, dict, bool, bool) -> bool
         if term.Kind == KIND_TEXT:
             return self.__TextMatches(term.Text, item)
-        if term.Kind == KIND_EXACT:
-            return _exact_name(term.Text, item.Info.ItemName)
-        hits = cache.get(term.Key())
+        tkey = term.Key()
+        hits = cache.get(tkey)
         if hits is None:
-            hits = cache[term.Key()] = self.__Hits(term, universe)
+            hits = cache[tkey] = self.__Hits(term, universe, full_universe, include_hidden)
+        if hits is _MATCH_ALL:
+            return True
         return id(item) in hits
 
-    def __Hits(self, term, universe):  # type: (Term, list) -> any
-        """ 名字 / 命名空间 / ID 一次算出这一次搜索里命中的实例（id(item) 的集合；名字给 {id: 名次}）"""
-        if term.Kind == KIND_NAME:
-            # 藏着的也算进名次：比的只是候选里的物品，候选本来就按 include_hidden 取过了
-            return dict((id(item), rank) for rank, item in enumerate(self.__ByName(term.Text, True)))
-        if term.Kind == KIND_NAMESPACE:
-            ns_cache = self._ns_cache
-            all_spaces = {}
+    def _build_exact(self):
+        """ 按当前版本懒建 & 精确表（原文去空格小写 + 拼音全拼多音字展开，超多音字项走回退列表）"""
+        items = self._side_items if self._side_items is not None else ItemManager.GetItems()
+        name_map = self._exact_name_map
+        pinyin_map = self._exact_pinyin_map
+        fallback = self._exact_poly_fallback
+        by_raw = {}
+        for item in items:
+            raw = item.Info.ItemName
+            if not raw:
+                continue
+            bucket = by_raw.get(raw)
+            if bucket is None:
+                by_raw[raw] = [id(item)]
+            else:
+                bucket.append(id(item))
+        for raw, iids in by_raw.items():
+            text = u"".join(to_unicode(raw).lower().split())
+            if not text:
+                continue
+            bucket = name_map.get(text)
+            if bucket is None:
+                name_map[text] = set(iids)
+            else:
+                bucket.update(iids)
+        for text, id_set in name_map.items():
+            units = [found or (seg,) for seg, found in segments(text)]
+            combos = 1
+            for unit in units:
+                size = len(unit)
+                if size > 1:
+                    combos *= size
+                    if combos > 64:
+                        break
+            if combos == 1:
+                spelling = u"".join(unit[0] for unit in units)
+                if spelling != text:
+                    bucket = pinyin_map.get(spelling)
+                    if bucket is None:
+                        pinyin_map[spelling] = set(id_set)
+                    else:
+                        bucket.update(id_set)
+            elif combos <= 64:
+                acc = [u""]
+                for unit in units:
+                    if len(unit) == 1:
+                        u0 = unit[0]
+                        acc = [prefix + u0 for prefix in acc]
+                    else:
+                        acc = [prefix + opt for prefix in acc for opt in unit]
+                for spelling in acc:
+                    if spelling != text:
+                        bucket = pinyin_map.get(spelling)
+                        if bucket is None:
+                            pinyin_map[spelling] = set(id_set)
+                        else:
+                            bucket.update(id_set)
+            else:
+                min_len = sum(min(len(opt) for opt in unit) for unit in units)
+                max_len = sum(max(len(opt) for opt in unit) for unit in units)
+                fallback.append((min_len, max_len, text, id_set))
+        self._exact_ready = True
+
+    def _exact_hits(self, needle):  # type: (unicode) -> any
+        if not self._exact_ready:
+            self._build_exact()
+        a = self._exact_name_map.get(needle)
+        b = self._exact_pinyin_map.get(needle)
+        extra = None
+        if self._exact_poly_fallback:
+            nlen = len(needle)
+            for min_len, max_len, text, id_set in self._exact_poly_fallback:
+                if min_len <= nlen <= max_len and _spells_exactly(needle, text):
+                    if extra is None:
+                        extra = set(id_set)
+                    else:
+                        extra.update(id_set)
+        if extra is None:
+            if a is None:
+                return b if b is not None else _EMPTY_SET
+            if b is None:
+                return a
+            return a | b
+        if a is not None:
+            extra.update(a)
+        if b is not None:
+            extra.update(b)
+        return extra
+
+    def _ns_loose(self, item):  # type: (any) -> unicode
+        raw_id = item.ItemId
+        ns_loose = self._ns_loose_cache.get(raw_id)
+        if ns_loose is None:
+            space = self._ns_cache.get(raw_id)
+            if space is None:
+                space = _namespace(item)
+                self._ns_cache[raw_id] = space
+            ns_loose = _loose(space)
+            self._ns_loose_cache[raw_id] = ns_loose
+        return ns_loose
+
+    def _id_loose(self, item):  # type: (any) -> tuple
+        raw_id = item.ItemId
+        pair = self._id_loose_cache.get(raw_id)
+        if pair is None:
+            item_id = to_unicode(raw_id)
+            full_loose = _loose(item_id)
+            if u":" in item_id:
+                short_loose = _loose(item_id.split(u":", 1)[1])
+            else:
+                short_loose = full_loose
+            pair = self._id_loose_cache[raw_id] = (full_loose, short_loose)
+        return pair
+
+    def _get_ns_buckets(self, universe, include_hidden):  # type: (list, bool) -> list
+        buckets = self._ns_buckets.get(include_hidden)
+        if buckets is None:
+            grouped = {}
+            for item in universe:
+                ns_loose = self._ns_loose(item)
+                bucket = grouped.get(ns_loose)
+                if bucket is None:
+                    grouped[ns_loose] = {id(item)}
+                else:
+                    bucket.add(id(item))
+            buckets = self._ns_buckets[include_hidden] = list(grouped.items())
+        return buckets
+
+    def _get_id_buckets(self, universe, include_hidden):  # type: (list, bool) -> list
+        buckets = self._id_buckets.get(include_hidden)
+        if buckets is None:
+            grouped = {}
             for item in universe:
                 raw_id = item.ItemId
-                space = ns_cache.get(raw_id)
-                if space is None:
-                    space = _namespace(item)
-                    ns_cache[raw_id] = space
-                if space not in all_spaces:
-                    all_spaces[space] = space
-            spaces = _fuzzy(term.Text, all_spaces)
-            return set(id(item) for item in universe if ns_cache[item.ItemId] in spaces)
+                bucket = grouped.get(raw_id)
+                if bucket is None:
+                    grouped[raw_id] = [item, [id(item)]]
+                else:
+                    bucket[1].append(id(item))
+            entries = []
+            for item, iids in grouped.values():
+                full_loose, short_loose = self._id_loose(item)
+                if len(iids) == 1:
+                    entries.append((full_loose, short_loose, iids[0], False))
+                else:
+                    entries.append((full_loose, short_loose, tuple(iids), True))
+            buckets = self._id_buckets[include_hidden] = entries
+        return buckets
+
+    def __Hits(self, term, universe, full_universe=False, include_hidden=False):
+        # type: (Term, list, bool, bool) -> any
+        """ 名字 / 精确名 / 命名空间 / ID 一次算出这一次搜索里命中的实例（id(item) 的集合；名字给 {id: 名次}）"""
+        kind = term.Kind
+        if kind == KIND_NAME:
+            # 藏着的也算进名次：比的只是候选里的物品，候选本来就按 include_hidden 取过了
+            return dict((id(item), rank) for rank, item in enumerate(self.__ByName(term.Text, True)))
+        if kind == KIND_EXACT:
+            return self._exact_hits(term.Text)
+        if kind == KIND_NAMESPACE:
+            needle = _loose(term.Text)
+            if not needle:
+                return _MATCH_ALL
+            if full_universe:
+                buckets = self._get_ns_buckets(universe, include_hidden)
+                matched = [bucket for ns_loose, bucket in buckets if needle in ns_loose]
+                if not matched:
+                    matched = [bucket for ns_loose, bucket in buckets if _in_order(needle, ns_loose)]
+                if not matched:
+                    return _EMPTY_SET
+                if len(matched) == 1:
+                    return matched[0]
+                hits = set()
+                for bucket in matched:
+                    hits.update(bucket)
+                return hits
+            grouped = {}
+            for item in universe:
+                ns_loose = self._ns_loose(item)
+                bucket = grouped.get(ns_loose)
+                if bucket is None:
+                    grouped[ns_loose] = [id(item)]
+                else:
+                    bucket.append(id(item))
+            hits = set()
+            for ns_loose, iids in grouped.items():
+                if needle in ns_loose:
+                    hits.update(iids)
+            if not hits:
+                for ns_loose, iids in grouped.items():
+                    if _in_order(needle, ns_loose):
+                        hits.update(iids)
+            return hits
         full = u":" in term.Text
-        return _fuzzy(term.Text, dict((id(item), _id_text(item, full)) for item in universe))
+        needle = _loose(term.Text)
+        if not needle:
+            return _MATCH_ALL
+        idx = 0 if full else 1
+        if full_universe:
+            entries = self._get_id_buckets(universe, include_hidden)
+            hits = set()
+            add = hits.add
+            update = hits.update
+            for entry in entries:
+                if needle in entry[idx]:
+                    if entry[3]:
+                        update(entry[2])
+                    else:
+                        add(entry[2])
+            if not hits:
+                for entry in entries:
+                    if _in_order(needle, entry[idx]):
+                        if entry[3]:
+                            update(entry[2])
+                        else:
+                            add(entry[2])
+            return hits
+        hits = set()
+        add = hits.add
+        pairs = []
+        for item in universe:
+            text = self._id_loose(item)[idx]
+            iid = id(item)
+            pairs.append((iid, text))
+            if needle in text:
+                add(iid)
+        if not hits:
+            for iid, text in pairs:
+                if _in_order(needle, text):
+                    add(iid)
+        return hits
 
     def __TextMatches(self, needle, item):  # type: (unicode, any) -> bool
         cached = self._texts.get(id(item))

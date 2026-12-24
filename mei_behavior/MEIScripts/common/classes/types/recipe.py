@@ -17,7 +17,7 @@
 #  If not, see <https://www.gnu.org/licenses/>.
 # ----------------------------------------------------------------------
 from MEIScripts.utils import HashableMaker
-from MEIScripts.utils.stablehash import stable_digest, stable_text
+from MEIScripts.utils.stablehash import _quote_str, stable_digest, stable_text
 from .ingredient import IngredientLike
 from .item import Stack, ItemStack
 
@@ -105,8 +105,19 @@ class Ingredient(IngredientLike):
         候选**排序**后输出 —— 候选集本身无序, 排序保证同一规格恒得同一表示,
         这是 Recipe.Id 稳定性的前提之一.
         """
+        raw = self.Stacks
+        size = len(raw)
+        if size == 1:
+            first = raw[0]
+            stacks = [first.to_dict()] if first else []
+        elif size == 0:
+            stacks = []
+        else:
+            stacks = [s.to_dict() for s in raw if s]
+            if len(stacks) > 1:
+                stacks.sort(key=stable_text)
         return {
-            "stacks": sorted((s.to_dict() for s in self.Stacks if s), key=stable_text),
+            "stacks": stacks,
             "amount": self.Amount,
             "tag": self.TagId,
             "chance": self.Chance,
@@ -154,6 +165,46 @@ class Ingredient(IngredientLike):
 
     def __ne__(self, other):
         return not self.__eq__(other)
+
+def _stack_canonical_text(stack):  # type: (Stack) -> str
+    if type(stack) is ItemStack:
+        item = stack.Item
+        item_id = item.ItemId
+        aux = item.AuxValue
+        count = stack.Count
+        if (item_id and (type(item_id) is str or type(item_id) is unicode)  # noqa: F821
+                and type(count) is int and (aux is None or type(aux) is int)):
+            aux_val = 0 if (aux is None or aux == -1) else aux
+            return '{"count":%d,"key":%s}' % (count, _quote_str("%s#%d" % (item_id, aux_val)))
+    return stable_text(stack.to_dict())
+
+
+def _ingredient_canonical_text(ing):  # type: (IngredientLike) -> str
+    if type(ing) is not Ingredient:
+        return stable_text(ing.to_canonical())
+    amount = ing.Amount
+    chance = ing.Chance
+    tag_id = ing.TagId
+    amount_text = str(amount) if (type(amount) is int or type(amount) is long) else stable_text(amount)  # noqa: F821
+    chance_text = "1.0" if (chance == 1.0 and type(chance) is float) else stable_text(chance)
+    if tag_id:
+        tag_text = _quote_str(tag_id) if (type(tag_id) is str or type(tag_id) is unicode) else stable_text(tag_id)  # noqa: F821
+        return '{"amount":%s,"chance":%s,"tag":%s}' % (amount_text, chance_text, tag_text)
+    tag_text = "null" if tag_id is None else stable_text(tag_id)
+    raw = ing.Stacks
+    size = len(raw)
+    if size == 1:
+        first = raw[0]
+        stacks_text = _stack_canonical_text(first) if first else ""
+    elif size == 0:
+        stacks_text = ""
+    else:
+        parts = [_stack_canonical_text(s) for s in raw if s]
+        if len(parts) > 1:
+            parts.sort()
+        stacks_text = ",".join(parts)
+    return '{"amount":%s,"chance":%s,"stacks":[%s],"tag":%s}' % (amount_text, chance_text, stacks_text, tag_text)
+
 
 class Recipe(object):
     """
@@ -250,9 +301,66 @@ class Recipe(object):
         Id 已被置顶(state/pins.py)与配方书签用作**跨存档的持久身份**:
         改动本方法或 to_canonical 会静默作废所有玩家的置顶与收藏.
         """
+        cls = type(self)
+        if (getattr(cls._to_canonical, "im_func", cls._to_canonical)
+                is getattr(Recipe._to_canonical, "im_func", Recipe._to_canonical)
+                and getattr(cls._payload, "im_func", cls._payload)
+                is getattr(Recipe._payload, "im_func", Recipe._payload)):
+            try:
+                text = self._canonical_text()
+            except UnicodeError:
+                text = stable_text(self._to_canonical())
+        else:
+            text = stable_text(self._to_canonical())
         return "{}:/{}/{}".format(
             ID_NAMESPACE, self.Type,
-            stable_digest(stable_text(self._to_canonical()), ID_HASH_LEN),
+            stable_digest(text, ID_HASH_LEN),
+        )
+
+    def _canonical_text(self):  # type: () -> str
+        raw_inputs = self.Inputs
+        if len(raw_inputs) > 1:
+            seen = {}
+            inputs = []
+            for ing in raw_inputs:
+                key = id(ing)
+                part = seen.get(key)
+                if part is None:
+                    part = seen[key] = _ingredient_canonical_text(ing)
+                inputs.append(part)
+            if not self.INPUTS_ORDERED:
+                inputs.sort()
+            inputs_text = ",".join(inputs)
+        elif raw_inputs:
+            inputs_text = _ingredient_canonical_text(raw_inputs[0])
+        else:
+            inputs_text = ""
+
+        raw_outputs = self.Outputs
+        if len(raw_outputs) == 1:
+            outputs_text = _ingredient_canonical_text(raw_outputs[0])
+        elif raw_outputs:
+            outputs_text = ",".join(_ingredient_canonical_text(o) for o in raw_outputs)
+        else:
+            outputs_text = ""
+
+        raw_catalysts = self.Catalysts
+        if len(raw_catalysts) == 1:
+            catalysts_text = _ingredient_canonical_text(raw_catalysts[0])
+        elif raw_catalysts:
+            cats = [_ingredient_canonical_text(c) for c in raw_catalysts]
+            cats.sort()
+            catalysts_text = ",".join(cats)
+        else:
+            catalysts_text = ""
+
+        extra = self._extra_to_canonical()
+        extra_text = "{}" if (type(extra) is dict and not extra) else stable_text(extra)
+        cls_text = _quote_str(type(self).__name__)
+        rtype = self.Type
+        type_text = _quote_str(rtype) if (type(rtype) is str or type(rtype) is unicode) else stable_text(rtype)  # noqa: F821
+        return '{"catalysts":[%s],"cls":%s,"extra":%s,"inputs":[%s],"outputs":[%s],"type":%s}' % (
+            catalysts_text, cls_text, extra_text, inputs_text, outputs_text, type_text,
         )
 
     def _payload(self, canonical):  # type: (bool) -> dict
@@ -267,16 +375,24 @@ class Recipe(object):
         Catalysts 顺序无语义故排序; Outputs 的 0 号是主输出故保序;
         Inputs 按 INPUTS_ORDERED 决定保序还是排序.
         """
-        emit = (lambda ing: ing.to_canonical()) if canonical else (lambda ing: ing.to_dict())
-        inputs = [emit(i) for i in self.Inputs]
-        if not self.INPUTS_ORDERED:
-            inputs = sorted(inputs, key=stable_text)
+        if canonical:
+            inputs = [i.to_canonical() for i in self.Inputs]
+            outputs = [o.to_canonical() for o in self.Outputs]
+            catalysts = [c.to_canonical() for c in self.Catalysts]
+        else:
+            inputs = [i.to_dict() for i in self.Inputs]
+            outputs = [o.to_dict() for o in self.Outputs]
+            catalysts = [c.to_dict() for c in self.Catalysts]
+        if not self.INPUTS_ORDERED and len(inputs) > 1:
+            inputs.sort(key=stable_text)
+        if len(catalysts) > 1:
+            catalysts.sort(key=stable_text)
         return {
             "cls": type(self).__name__,
             "type": self.Type,
             "inputs": inputs,
-            "outputs": [emit(o) for o in self.Outputs],
-            "catalysts": sorted((emit(c) for c in self.Catalysts), key=stable_text),
+            "outputs": outputs,
+            "catalysts": catalysts,
         }
 
     def _to_canonical(self):  # type: () -> dict

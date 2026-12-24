@@ -72,6 +72,7 @@ MAX_NODES = 20000
 """ 节点上限（400、2000 都不够用：毕业级的配方整棵展开上万格。画布只给视口附近的格子建控件，格子再多也不多建）"""
 REVERSE_STEPS = 2
 """ 还原识别往下看几步配方：1 只认两步的环（铁块 ⇄ 铁锭），2 还认三步的（铜锭 → 涂蜡的铜块 → 铜块 → 铜锭）"""
+_EMPTY_FROZENSET = frozenset()
 
 
 class TreeRecipe(object):
@@ -193,7 +194,10 @@ class Solver(object):
         self.Truncated = False  # type: bool
         self.__Queue = collections.deque()
         self.__Recipes = {}  # type: dict  # 物品键 -> [TreeRecipe]
+        self.__DirectUses = {}  # type: dict  # 物品键 -> frozenset(全部配方的原料候选键并集，路径无关)
+        self.__SingleInputs = {}  # type: dict  # 物品键 -> tuple(全部配方的去重单候选原料键，路径无关)
         self.__Reverse = {}  # type: dict  # (配方 Id, 物品键) -> 是不是还原
+        self.__KeyPlan = {}  # type: dict  # 物品键 -> (revs_tuple, default_best_idx_or_None)
         self.__Reach = {}  # type: dict  # (物品键, 目标物品键, 几步) -> 几步之内能不能用目标做出来
         self.__BySig = {}  # type: dict  # 路径签名 -> 节点（菜单、折叠按签名找，上万格时不能一格格比）
         self.__Depth = 0  # type: int  # 到过的最深一层
@@ -253,19 +257,54 @@ class Solver(object):
         if not recipes:
             node.State = STATE_LEAF
             return
-        node.Candidates = []
-        for recipe in recipes:
-            stuck, loops = self.__Judge(recipe, node)
-            node.Candidates.append(Candidate(recipe, stuck, loops=loops))
-        if len(node.Candidates) > 1:
-            for candidate in node.Candidates:
-                candidate.Reverse = self.__IsReverse(candidate.Recipe, key)
+        path = node.Path
+        isdisjoint = path.isdisjoint
+        all_clear = True
+        default_best = None
+        if len(recipes) == 1:
+            recipe = recipes[0]
+            if isdisjoint(recipe.Keys):
+                node.Candidates = [Candidate(recipe, (), False, False)]
+                default_best = 0
+            else:
+                all_clear = False
+                stuck, loops = self.__Judge(recipe, node)
+                node.Candidates = [Candidate(recipe, stuck, False, loops)]
+        else:
+            plan = self.__KeyPlan.get(key)
+            if plan is None:
+                revs = tuple(self.__IsReverse(r, key) for r in recipes)
+                if (key not in self.State.Types and key not in self.State.Choices
+                        and self.Prefs.Default(key) is None):
+                    pinned = [i for i, r in enumerate(recipes) if self.Provider.IsPinned(r)]
+                    if pinned:
+                        best_idx = min(pinned, key=lambda i: recipes[i].Order)
+                    else:
+                        best_idx = min(range(len(recipes)),
+                                       key=lambda i: (revs[i], len(recipes[i].Inputs), -recipes[i].Output, recipes[i].Order))
+                else:
+                    best_idx = None
+                plan = self.__KeyPlan[key] = (revs, best_idx)
+            revs, default_best = plan
+            candidates = []
+            append = candidates.append
+            judge = self.__Judge
+            for index, recipe in enumerate(recipes):
+                if isdisjoint(recipe.Keys):
+                    append(Candidate(recipe, (), revs[index], False))
+                else:
+                    all_clear = False
+                    stuck, loops = judge(recipe, node)
+                    append(Candidate(recipe, stuck, revs[index], loops))
+            node.Candidates = candidates
         if node.Loop:
             # 强制展开那一格里绕回出不来的原料：不按常规挑（照常挑会成这样物品在路上第三次展开）；候选都算绕回，菜单里灰着
             for candidate in node.Candidates:
                 if not candidate.Stuck:
                     candidate.Stuck = (key,)
             chosen = None
+        elif all_clear and default_best is not None and (node.Depth > 0 or not self.State.RootRecipe):
+            chosen = node.Candidates[default_best]
         else:
             chosen = self.__Choose(node)
         blocked = ()
@@ -284,16 +323,36 @@ class Solver(object):
         node.State = STATE_OK
         node.Recipe = recipe
         node.Type = recipe.Type
-        node.Crafts = int(math.ceil(node.Need / float(recipe.Output)))
-        node.Surplus = node.Crafts * recipe.Output - node.Need
+        out_qty = recipe.Output
+        need = node.Need
+        if out_qty == 1:
+            crafts = need
+            surplus = 0
+        elif need > 0:
+            crafts = (need + out_qty - 1) // out_qty
+            surplus = crafts * out_qty - need
+        else:
+            crafts = int(math.ceil(need / float(out_qty)))
+            surplus = crafts * out_qty - need
+        node.Crafts = crafts
+        node.Surplus = surplus
         used = node.Used | frozenset((recipe.Id,))
         forced = node.ForcedKeys | frozenset((key,)) if node.Forced else node.ForcedKeys
+        next_depth = node.Depth + 1
+        node_id = node.Id
+        node_sig = node.Sig
+        node_twice = node.Twice
+        children_append = node.Children.append
         for slot, (choices, count) in enumerate(recipe.Inputs):
-            child_key = self.__Pick(choices, node.Path, lambda key: self.__CanExit(key, node, recipe))
-            child = TreeNode(len(self.Nodes), child_key, node.Crafts * count, node.Depth + 1, node.Id, slot, choices,
-                             "{}/{}:{}".format(node.Sig, slot, child_key), node.Path, used, node.Twice, forced)
-            child.Loop = slot in blocked
-            node.Children.append(child.Id)
+            if len(choices) == 1:
+                child_key = choices[0]
+            else:
+                child_key = self.__Pick(choices, path, lambda k: self.__CanExit(k, node, recipe))
+            child = TreeNode(len(self.Nodes), child_key, crafts * count, next_depth, node_id, slot, choices,
+                             "%s/%d:%s" % (node_sig, slot, child_key), path, used, node_twice, forced)
+            if blocked:
+                child.Loop = slot in blocked
+            children_append(child.Id)
             self.__Add(child)
 
     def __Supplier(self, node):  # type: (TreeNode) -> TreeNode or None
@@ -380,6 +439,44 @@ class Solver(object):
                 return True
         return False
 
+    def __DirectUsesOf(self, key):  # type: (str) -> frozenset
+        """ key 的全部配方直接用到的所有原料候选键并集（路径无关，按物品键缓存）"""
+        uses = self.__DirectUses.get(key)
+        if uses is None:
+            recipes = self.RecipesOf(key)
+            if not recipes:
+                uses = _EMPTY_FROZENSET
+            elif len(recipes) == 1:
+                uses = recipes[0].Keys
+            else:
+                merged = set()
+                for recipe in recipes:
+                    merged.update(recipe.Keys)
+                uses = frozenset(merged)
+            self.__DirectUses[key] = uses
+        return uses
+
+    def __SingleInputsOf(self, key):  # type: (str) -> tuple
+        """ key 的全部配方中去重后的单候选原料键（不含 key 自身，路径无关，按物品键缓存）"""
+        singles = self.__SingleInputs.get(key)
+        if singles is None:
+            recipes = self.RecipesOf(key)
+            if not recipes:
+                singles = ()
+            else:
+                seen = set()
+                ordered = []
+                for recipe in recipes:
+                    for choices, _ in recipe.Inputs:
+                        if len(choices) == 1:
+                            item = choices[0]
+                            if item != key and item not in seen:
+                                seen.add(item)
+                                ordered.append(item)
+                singles = tuple(ordered)
+            self.__SingleInputs[key] = singles
+        return singles
+
     def __IsReverse(self, recipe, target):  # type: (TreeRecipe, str) -> bool
         """
         还原：配方用到的某样原料 Y 在 REVERSE_STEPS 步配方之内能用 target 做出来
@@ -388,22 +485,119 @@ class Solver(object):
         """
         cache_key = (recipe.Id, target)
         reverse = self.__Reverse.get(cache_key)
-        if reverse is None:
-            reverse = any(len(choices) == 1 and choices[0] != target and self.__Reaches(choices[0], target, REVERSE_STEPS)
-                          for choices, _ in recipe.Inputs)
-            self.__Reverse[cache_key] = reverse
+        if reverse is not None:
+            return reverse
+        ys = []
+        seen_y = None
+        for choices, _ in recipe.Inputs:
+            if len(choices) == 1:
+                y = choices[0]
+                if y != target:
+                    if not ys:
+                        ys.append(y)
+                    elif len(ys) == 1:
+                        if y != ys[0]:
+                            ys.append(y)
+                    else:
+                        if seen_y is None:
+                            seen_y = set(ys)
+                        if y not in seen_y:
+                            seen_y.add(y)
+                            ys.append(y)
+        if not ys:
+            self.__Reverse[cache_key] = False
+            return False
+
+        direct_uses = self.__DirectUses
+        # 优先按层、先查已缓存邻居再触发未缓存 Provider 查询，语义与深度遍历完全一致但大幅剪枝冷查询
+        for y in ys:
+            du = direct_uses.get(y)
+            if du is not None and target in du:
+                self.__Reverse[cache_key] = True
+                return True
+        for y in ys:
+            if y not in direct_uses and target in self.__DirectUsesOf(y):
+                self.__Reverse[cache_key] = True
+                return True
+        if REVERSE_STEPS <= 1:
+            self.__Reverse[cache_key] = False
+            return False
+        if REVERSE_STEPS == 2:
+            reach = self.__Reach
+            pending = []
+            for y in ys:
+                cached = reach.get((y, target, 2))
+                if cached is True:
+                    self.__Reverse[cache_key] = True
+                    return True
+                if cached is None:
+                    pending.append(y)
+            if not pending:
+                self.__Reverse[cache_key] = False
+                return False
+            pending_singles = []
+            for y in pending:
+                singles = self.__SingleInputsOf(y)
+                if not singles:
+                    reach[(y, target, 2)] = False
+                    continue
+                for z in singles:
+                    du = direct_uses.get(z)
+                    if du is not None and target in du:
+                        reach[(y, target, 2)] = True
+                        self.__Reverse[cache_key] = True
+                        return True
+                pending_singles.append((y, singles))
+            for y, singles in pending_singles:
+                for z in singles:
+                    if z in direct_uses:
+                        continue
+                    if target in self.__DirectUsesOf(z):
+                        reach[(y, target, 2)] = True
+                        self.__Reverse[cache_key] = True
+                        return True
+                reach[(y, target, 2)] = False
+            self.__Reverse[cache_key] = False
+            return False
+        reverse = any(self.__Reaches(y, target, REVERSE_STEPS) for y in ys)
+        self.__Reverse[cache_key] = reverse
         return reverse
 
     def __Reaches(self, key, target, steps):  # type: (str, str, int) -> bool
         """ key 的某条配方用到 target，或者（还能往下看时）某条配方的某样单候选原料 steps - 1 步之内用到 target """
+        if steps <= 1:
+            return target in self.__DirectUsesOf(key)
         cache_key = (key, target, steps)
         reach = self.__Reach.get(cache_key)
-        if reach is None:
-            reach = any(other.Uses(target) or steps > 1 and any(
-                len(choices) == 1 and choices[0] not in (key, target) and self.__Reaches(choices[0], target, steps - 1)
-                for choices, _ in other.Inputs) for other in self.RecipesOf(key))
-            self.__Reach[cache_key] = reach
-        return reach
+        if reach is not None:
+            return reach
+        if target in self.__DirectUsesOf(key):
+            self.__Reach[cache_key] = True
+            return True
+        singles = self.__SingleInputsOf(key)
+        if not singles:
+            self.__Reach[cache_key] = False
+            return False
+        if steps == 2:
+            direct_uses = self.__DirectUses
+            for z in singles:
+                du = direct_uses.get(z)
+                if du is not None and target in du:
+                    self.__Reach[cache_key] = True
+                    return True
+            for z in singles:
+                if z not in direct_uses and target in self.__DirectUsesOf(z):
+                    self.__Reach[cache_key] = True
+                    return True
+            self.__Reach[cache_key] = False
+            return False
+        next_steps = steps - 1
+        for z in singles:
+            if z != target and self.__Reaches(z, target, next_steps):
+                self.__Reach[cache_key] = True
+                return True
+        self.__Reach[cache_key] = False
+        return False
 
     def __Choose(self, node):  # type: (TreeNode) -> Candidate or None
         usable = [c for c in node.Candidates if not c.Stuck]
